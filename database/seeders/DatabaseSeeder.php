@@ -46,7 +46,7 @@ class DatabaseSeeder extends Seeder
         // 4. Unit Rumah + Hubungkan ke Fasilitas
         $rumah1 = Rumah::create([
             'id_admin'        => $admin->id_admin,
-            'nama_rumah'      => 'Ndalem Cokro Utama',
+            'nama_rumah'      => 'Ndalem Cokro Unit 1',
             'harga_per_malam' => 850000.00,
             'kapasitas_tamu'  => 8,
             'status_aktif'    => true,
@@ -57,7 +57,7 @@ class DatabaseSeeder extends Seeder
 
         $rumah2 = Rumah::create([
             'id_admin'        => $admin->id_admin,
-            'nama_rumah'      => 'Paviliun Cokro',
+            'nama_rumah'      => 'Ndalem Cokro Unit 2',
             'harga_per_malam' => 450000.00,
             'kapasitas_tamu'  => 4,
             'status_aktif'    => true,
