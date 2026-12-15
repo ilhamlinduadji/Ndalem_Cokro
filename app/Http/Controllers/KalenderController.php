@@ -224,6 +224,9 @@ class KalenderController extends Controller
     {
         $rumahList = Rumah::query()->orderBy('id_rumah')->get();
         $selectedRumahId = $request->query('id_rumah');
+        $selectedMode = in_array($request->query('mode'), ['rentang_tanggal', 'bulan_penuh'], true)
+            ? $request->query('mode')
+            : 'rentang_tanggal';
 
         $tahun = (int) $request->query('tahun', now()->year);
         $bulan = (int) $request->query('bulan', now()->month);
@@ -241,6 +244,34 @@ class KalenderController extends Controller
             )
             : [];
 
+        $statusBulanTahunan = [];
+        if ($previewRumah) {
+            for ($m = 1; $m <= 12; $m++) {
+                $hariDalamBulan = $this->getKalenderBulanan(
+                    (int) $previewRumah->id_rumah,
+                    (int) $periode->year,
+                    $m
+                );
+
+                $adaTerisi = collect($hariDalamBulan)->contains('status', 'terisi');
+                $adaDiblokir = collect($hariDalamBulan)->contains('status', 'diblokir');
+                $semuaDiblokir = count($hariDalamBulan) > 0
+                    && collect($hariDalamBulan)->every(fn ($d) => $d['status'] === 'diblokir');
+
+                if ($semuaDiblokir) {
+                    $statusBulan = 'diblokir';
+                } elseif ($adaTerisi) {
+                    $statusBulan = 'terisi';
+                } elseif ($adaDiblokir) {
+                    $statusBulan = 'sebagian_tutup';
+                } else {
+                    $statusBulan = 'tersedia';
+                }
+
+                $statusBulanTahunan[sprintf('%04d-%02d', (int) $periode->year, $m)] = $statusBulan;
+            }
+        }
+
         $aturanAktif = BlokirJadwal::query()
             ->with('rumah')
             ->when($selectedRumahId, fn ($q) => $q->where('id_rumah', (int) $selectedRumahId))
@@ -250,22 +281,25 @@ class KalenderController extends Controller
         return view('admin.kalender.index', [
             'rumahList' => $rumahList,
             'selectedRumahId' => $selectedRumahId ? (int) $selectedRumahId : null,
+            'selectedMode' => $selectedMode,
             'previewRumah' => $previewRumah,
             'tahun' => (int) $periode->year,
             'bulan' => (int) $periode->month,
             'labelBulan' => $periode->translatedFormat('F Y'),
             'kalenderPreview' => $kalenderPreview,
+            'statusBulanTahunan' => $statusBulanTahunan,
             'aturanAktif' => $aturanAktif,
         ]);
     }
 
     /**
-     * Simpan blokir jadwal (mode 'rentang_tanggal' atau 'bulan_penuh').
+     * Simpan atau buka blokir jadwal (mode 'rentang_tanggal' atau 'bulan_penuh').
      */
     public function simpanBlokir(Request $request)
     {
         $validated = $request->validate([
             'mode' => ['required', 'in:rentang_tanggal,bulan_penuh'],
+            'status_ketersediaan' => ['nullable', 'in:tutup,buka'],
             'id_rumah' => ['nullable', 'integer', 'exists:rumah,id_rumah'],
             'tanggal_mulai' => ['required_if:mode,rentang_tanggal', 'nullable', 'date'],
             'tanggal_selesai' => ['required_if:mode,rentang_tanggal', 'nullable', 'date', 'after_or_equal:tanggal_mulai'],
@@ -273,6 +307,8 @@ class KalenderController extends Controller
             'bulan_akhir' => ['required_if:mode,bulan_penuh', 'nullable', 'date_format:Y-m', 'after_or_equal:bulan_mulai'],
             'alasan_blokir' => ['required', 'string', 'max:500'],
         ]);
+
+        $statusKetersediaan = $validated['status_ketersediaan'] ?? 'tutup';
 
         if ($validated['mode'] === 'bulan_penuh') {
             $tanggalMulai = Carbon::createFromFormat('Y-m', $validated['bulan_mulai'])->startOfMonth()->toDateString();
@@ -286,9 +322,15 @@ class KalenderController extends Controller
             ? [(int) $validated['id_rumah']]
             : Rumah::query()->pluck('id_rumah')->map(fn ($id) => (int) $id)->all();
 
-        $idAdmin = Auth::guard('admin')->id() ?? DB::table('admin')->value('id_admin');
+        $idAdmin = (array_key_exists('admin', config('auth.guards', [])) ? Auth::guard('admin')->id() : null)
+            ?? DB::table('admin')->value('id_admin');
 
-        DB::transaction(function () use ($targetRumahIds, $idAdmin, $tanggalMulai, $tanggalSelesai, $validated) {
+        DB::transaction(function () use ($statusKetersediaan, $targetRumahIds, $idAdmin, $tanggalMulai, $tanggalSelesai, $validated) {
+            if ($statusKetersediaan === 'buka') {
+                $this->bukaRentangBlokir($targetRumahIds, $tanggalMulai, $tanggalSelesai);
+                return;
+            }
+
             foreach ($targetRumahIds as $idRumah) {
                 BlokirJadwal::create([
                     'id_rumah' => $idRumah,
@@ -300,7 +342,80 @@ class KalenderController extends Controller
             }
         });
 
-        return back()->with('success', 'Pengaturan blokir jadwal berhasil disimpan.');
+        $redirectQuery = [
+            'mode' => $validated['mode'],
+        ];
+        if (!empty($validated['id_rumah'])) {
+            $redirectQuery['id_rumah'] = (int) $validated['id_rumah'];
+        }
+
+        $pesanSukses = $statusKetersediaan === 'buka'
+            ? 'Jadwal pada rentang terpilih berhasil dibuka kembali.'
+            : 'Pengaturan blokir jadwal berhasil disimpan.';
+
+        return redirect()
+            ->route('admin.kalender.index', $redirectQuery)
+            ->with('success', $pesanSukses);
+    }
+
+    /**
+     * Menghapus atau memotong/memecah aturan blokir yang bersinggungan dengan rentang buka [bukaMulai, bukaSelesai].
+     */
+    private function bukaRentangBlokir(array $rumahIds, string $bukaMulai, string $bukaSelesai): void
+    {
+        if (empty($rumahIds)) {
+            return;
+        }
+
+        $openStart = Carbon::parse($bukaMulai)->startOfDay();
+        $openEnd = Carbon::parse($bukaSelesai)->startOfDay();
+
+        $blokirTerkait = BlokirJadwal::query()
+            ->whereIn('id_rumah', $rumahIds)
+            ->whereDate('tanggal_mulai', '<=', $openEnd->toDateString())
+            ->whereDate('tanggal_selesai', '>=', $openStart->toDateString())
+            ->get();
+
+        foreach ($blokirTerkait as $blokir) {
+            $blokStart = Carbon::parse($blokir->tanggal_mulai)->startOfDay();
+            $blokEnd = Carbon::parse($blokir->tanggal_selesai)->startOfDay();
+
+            if ($blokStart->gte($openStart) && $blokEnd->lte($openEnd)) {
+                $blokir->delete();
+                continue;
+            }
+
+            if ($blokStart->lt($openStart) && $blokEnd->gt($openEnd)) {
+                $sisaKiriAkhir = $openStart->copy()->subDay()->toDateString();
+                $sisaKananMulai = $openEnd->copy()->addDay()->toDateString();
+
+                $blokir->update([
+                    'tanggal_selesai' => $sisaKiriAkhir,
+                ]);
+
+                BlokirJadwal::create([
+                    'id_rumah' => $blokir->id_rumah,
+                    'id_admin' => $blokir->id_admin,
+                    'tanggal_mulai' => $sisaKananMulai,
+                    'tanggal_selesai' => $blokEnd->toDateString(),
+                    'alasan_blokir' => $blokir->alasan_blokir,
+                ]);
+                continue;
+            }
+
+            if ($blokStart->gte($openStart) && $blokStart->lte($openEnd) && $blokEnd->gt($openEnd)) {
+                $blokir->update([
+                    'tanggal_mulai' => $openEnd->copy()->addDay()->toDateString(),
+                ]);
+                continue;
+            }
+
+            if ($blokEnd->gte($openStart) && $blokEnd->lte($openEnd) && $blokStart->lt($openStart)) {
+                $blokir->update([
+                    'tanggal_selesai' => $openStart->copy()->subDay()->toDateString(),
+                ]);
+            }
+        }
     }
 
     /**

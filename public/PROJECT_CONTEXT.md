@@ -22,7 +22,7 @@ File ini adalah acuan tunggal (Single Source of Truth) untuk seluruh anggota tim
 Setiap anggota hanya menulis route di bawah blok komentar namanya masing-masing (`// === ROUTE ILHAM ===`, `// === ROUTE ARIF ===`, `// === ROUTE FARUQ ===`).
 
 ---
-
+   
 ## 2. Struktur Database Final (`db_ndalem_cokro` — 12 Tabel, 15 Relasi 1:N)
 
 Seluruh nama tabel dan kolom menggunakan `snake_case`. Primary Key mengikuti format `id_<tabel>` (bukan `id`).
