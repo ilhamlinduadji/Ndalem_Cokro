@@ -1,0 +1,58 @@
+@extends('layouts.public')
+
+@section('title', 'Pembayaran Berhasil — Ndalem Cokro')
+@section('minimal_navbar', true)
+@section('hide_footer', true)
+
+@section('content')
+<div class="flex-1 flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-lg bg-white rounded-2xl border border-[#ECE7DA] p-9 sm:p-11">
+        <p class="text-[11px] font-semibold tracking-wider uppercase text-[#6B7268]">
+            KONFIRMASI STATUS MIDTRANS
+        </p>
+
+        <h1 class="text-3xl font-bold text-[#24342B] mt-3">
+            Pembayaran berhasil
+        </h1>
+        <p class="text-base text-[#24342B] mt-2">
+            Reservasimu sudah dikonfirmasi.
+        </p>
+
+        <div class="mt-8 space-y-2">
+            <p class="text-sm text-[#6B7268]">{{ $reservasi->kode_booking }}</p>
+            <p class="text-base font-bold text-[#24342B]">
+                {{ $reservasi->rumah->nama_rumah }} &nbsp;•&nbsp; {{ $durasiMalam }} malam
+            </p>
+            <p class="text-3xl font-bold text-[#24342B] pt-1">
+                Rp {{ number_format($reservasi->total_bayar, 0, ',', '.') }}
+            </p>
+        </div>
+
+        <p class="text-sm text-[#6B7268] mt-6 leading-relaxed">
+            Bukti reservasi dan rincian check-in dikirim ke kontak yang kamu masukkan. Simpan nomor reservasi ini.
+        </p>
+
+        <div class="mt-9 space-y-3">
+            <a href="{{ url('/') }}"
+               class="block w-full text-center py-3.5 px-6 rounded-lg bg-[#26382E] hover:bg-[#1D2C24] text-white text-sm font-medium transition">
+                Kembali ke beranda
+            </a>
+
+            @php
+                $pesanWa = urlencode("Halo Admin Ndalem Cokro, pembayaran reservasi {$reservasi->kode_booking} atas nama {$reservasi->penyewa->nama} ({$reservasi->rumah->nama_rumah}) sudah berhasil.");
+            @endphp
+            <a href="https://wa.me/6287738001616?text={{ $pesanWa }}" target="_blank"
+               class="block w-full text-center py-3 px-6 rounded-lg border border-[#24342B] hover:bg-[#F5F1E6] text-[#24342B] text-sm font-medium transition">
+                Kirim Bukti ke WhatsApp Admin
+            </a>
+        </div>
+
+        <p class="text-xs text-[#6B7268] mt-5">
+            Status: <strong>{{ $reservasi->status_reservasi }}</strong>
+            @if($pembayaranLunas)
+                &nbsp;•&nbsp; Metode: {{ strtoupper(str_replace('_', ' ', $pembayaranLunas->metode_pembayaran ?? 'Midtrans')) }}
+            @endif
+        </p>
+    </div>
+</div>
+@endsection

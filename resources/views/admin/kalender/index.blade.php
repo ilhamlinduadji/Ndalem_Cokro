@@ -142,7 +142,7 @@
 
                                 $detailInfo = match ($status) {
                                     'terisi' => "Tanggal {$cell['tanggal']} — Terisi / Booked (Lunas) | Kode: {$cell['kode_booking']} | Tamu: {$cell['nama_tamu']}",
-                                    'diblokir' => "Tanggal {$cell['tanggal']} — Tutup / Perbaikan | Alasan: {$cell['alasan_blokir']}",
+                                    'diblokir' => "Tanggal {$cell['tanggal']} — Tutup / Perbaikan | Alasan: " . ($cell['keterangan'] ?? '-'),
                                     default => "Tanggal {$cell['tanggal']} — Tersedia untuk reservasi atau blokir jadwal.",
                                 };
                             @endphp
@@ -239,15 +239,15 @@
                 </div>
 
                 <div>
-                    <label for="alasanBlokir" class="block text-xs font-semibold uppercase tracking-wider text-[#3C483F] mb-1.5">
+                    <label for="keteranganBlokir" class="block text-xs font-semibold uppercase tracking-wider text-[#3C483F] mb-1.5">
                         Keterangan / Alasan Blokir <span class="text-[#C53030]">*</span>
                     </label>
                     <input
                         type="text"
-                        id="alasanBlokir"
-                        name="alasan_blokir"
+                        id="keteranganBlokir"
+                        name="keterangan"
                         maxlength="500"
-                        value="{{ old('alasan_blokir') }}"
+                        value="{{ old('keterangan') }}"
                         placeholder="Contoh: Perbaikan AC atau Booking Walk-in"
                         required
                         class="w-full rounded-lg border border-[#DCD5C3] bg-[#FAF8F3] px-3.5 py-2.5 text-sm text-[#1F2D24] placeholder:text-[#8A948D] focus:border-[#B59A5B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B59A5B]/30"
@@ -381,7 +381,6 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.addEventListener('click', function () {
             showDetail();
 
-            // Jika tanggal Tersedia dan >= hari ini, bantu isi tanggal_mulai jika masih kosong
             const tgl = btn.dataset.tanggal;
             const status = btn.dataset.status;
             const today = "{{ $todayDate }}";

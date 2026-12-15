@@ -42,7 +42,7 @@ class KalenderController extends Controller
         if ($selectedRumah) {
             $idRumah = (int) $selectedRumah->id_rumah;
 
-            // 1. Reservasi Lunas: rentang [tanggal_ci, tanggal_co)
+            // Reservasi Lunas: rentang [tanggal_ci, tanggal_co)
             $reservasiLunas = Reservasi::query()
                 ->with('penyewa')
                 ->where('id_rumah', $idRumah)
@@ -52,7 +52,7 @@ class KalenderController extends Controller
                 ->orderBy('tanggal_ci')
                 ->get();
 
-            // 2. Blokir Jadwal Admin: rentang [tanggal_mulai, tanggal_selesai]
+            // Blokir Jadwal Admin: rentang [tanggal_mulai, tanggal_selesai]
             $blokirBulanIni = BlokirJadwal::query()
                 ->where('id_rumah', $idRumah)
                 ->whereDate('tanggal_mulai', '<=', $akhirBulan->toDateString())
@@ -66,7 +66,7 @@ class KalenderController extends Controller
                 $mapHari[$key] = [
                     'tanggal' => $key,
                     'hari' => (int) $tgl->day,
-                    'status' => 'tersedia', // tersedia | terisi | diblokir
+                    'status' => 'tersedia',
                     'kode_booking' => null,
                     'nama_tamu' => null,
                     'keterangan' => null,
@@ -111,7 +111,6 @@ class KalenderController extends Controller
                 }
             }
 
-            // Mulai minggu dari Senin (dayOfWeekIso: Senin=1 .. Minggu=7)
             $leadingEmpty = $awalBulan->dayOfWeekIso - 1;
             for ($i = 0; $i < $leadingEmpty; $i++) {
                 $kalenderGrid[] = [
@@ -168,6 +167,10 @@ class KalenderController extends Controller
 
     public function store(Request $request)
     {
+        if (!$request->filled('keterangan') && $request->filled('alasan_blokir')) {
+            $request->merge(['keterangan' => $request->input('alasan_blokir')]);
+        }
+
         $validated = $request->validate([
             'id_rumah' => ['required', 'integer', 'exists:rumah,id_rumah'],
             'tanggal_mulai' => ['required', 'date', 'after_or_equal:today'],
@@ -187,7 +190,6 @@ class KalenderController extends Controller
         $tanggalMulai = Carbon::parse($validated['tanggal_mulai'])->toDateString();
         $tanggalSelesai = Carbon::parse($validated['tanggal_selesai'])->toDateString();
 
-        // Anti-bentrok: reservasi Lunas di id_rumah dengan tanggal_ci <= $tanggal_selesai AND tanggal_co > $tanggal_mulai
         $bentrok = Reservasi::query()
             ->where('id_rumah', $idRumah)
             ->where('status_reservasi', 'Lunas')
