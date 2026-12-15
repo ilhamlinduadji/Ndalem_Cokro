@@ -1,16 +1,13 @@
 <?php
 
+use App\Http\Controllers\HomepageController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\MidtransWebhookController;
 use App\Http\Controllers\PemesananController;
 
-Route::get('/', function () {
-    return view('welcome');
-});
-
 // === ROUTE ILHAM ===
-
+Route::get('/', [HomepageController::class, 'index'])->name('home');
 
 // === ROUTE ARIF ===
 
@@ -51,3 +48,4 @@ if (app()->environment('local')) {
         return redirect()->route('admin.reservasi.index');
     });
 }
+// === ROUTE FARUQ ===
