@@ -1,4 +1,4 @@
-@extends('admin.pemesanan.layout')
+@extends('layouts.admin')
 
 @section('title', 'Kelola Reservasi')
 @section('header_title', 'Kelola Reservasi')
@@ -14,16 +14,16 @@
 
     <!-- Filter & Ekspor Card -->
     <div class="bg-white rounded-2xl border border-[#ECE7DA] p-5">
-        <form method="GET" action="{{ route('admin.reservasi.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
-            <div class="md:col-span-5">
+        <form method="GET" action="{{ route('admin.reservasi.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <div class="md:col-span-3">
                 <input type="text" name="q" value="{{ request('q') }}"
-                       placeholder="Cari ID order, nama, atau WhatsApp"
+                       placeholder="Cari ID order, nama, atau WA"
                        class="w-full px-4 py-2.5 rounded-lg bg-[#F5F1E6] border border-transparent focus:border-[#B59A5B] focus:bg-white focus:outline-none text-sm text-[#24342B] placeholder-[#8C8A7E]">
             </div>
 
             <div class="md:col-span-2">
                 <select name="status" onchange="this.form.submit()"
-                        class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D9D2C0] text-sm text-[#24342B] focus:outline-none focus:border-[#26382E]">
+                        class="w-full px-3 py-2.5 rounded-lg bg-white border border-[#D9D2C0] text-sm text-[#24342B] focus:outline-none focus:border-[#26382E]">
                     <option value="">Semua status</option>
                     <option value="Lunas" @selected(request('status') === 'Lunas')>Lunas</option>
                     <option value="Pending" @selected(request('status') === 'Pending')>Pending</option>
@@ -33,13 +33,23 @@
 
             <div class="md:col-span-2">
                 <select name="bulan" onchange="this.form.submit()"
-                        class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D9D2C0] text-sm text-[#24342B] focus:outline-none focus:border-[#26382E]">
+                        class="w-full px-3 py-2.5 rounded-lg bg-white border border-[#D9D2C0] text-sm text-[#24342B] focus:outline-none focus:border-[#26382E]">
                     <option value="">Semua bulan</option>
                     @foreach($daftarBulan as $ym)
-                        <option value="{{ $ym }}" @selected(request('bulan') === $ym)>
-                            {{ \Carbon\Carbon::createFromFormat('Y-m', $ym)->translatedFormat('F Y') }}
+                        <option value="{{ $ym }}" @selected(request('bulan') === $ym)> {{ \Carbon\Carbon::createFromFormat('Y-m',$ym)->translatedFormat('F Y') }}
                         </option>
                     @endforeach
+                </select>
+            </div>
+
+            <div class="md:col-span-2">
+                <select name="per_page" onchange="this.form.submit()"
+                        class="w-full px-3 py-2.5 rounded-lg bg-[#F7F6F0] border border-[#D9D2C0] text-sm text-[#24342B] focus:outline-none focus:border-[#26382E]">
+                    <option value="10" @selected(($perPage ?? '10') == '10')>10 data</option>
+                    <option value="25" @selected(($perPage ?? '10') == '25')>25 data</option>
+                    <option value="50" @selected(($perPage ?? '10') == '50')>50 data</option>
+                    <option value="100" @selected(($perPage ?? '10') == '100')>100 data</option>
+                    <option value="all" @selected(($perPage ?? '10') == 'all')>Semua</option>
                 </select>
             </div>
 
@@ -49,7 +59,7 @@
                     Cari
                 </button>
                 <a href="{{ route('admin.reservasi.export', request()->only(['q', 'status', 'bulan'])) }}"
-                   class="flex-1 text-center px-4 py-2.5 rounded-lg bg-white border border-[#D9D2C0] hover:bg-[#F5F1E6] text-sm font-medium text-[#24342B] transition">
+                   class="flex-1 text-center px-3 py-2.5 rounded-lg bg-white border border-[#D9D2C0] hover:bg-[#F5F1E6] text-sm font-medium text-[#24342B] transition whitespace-nowrap">
                     Ekspor data
                 </a>
             </div>
@@ -78,34 +88,33 @@
                 <tbody class="text-sm divide-y divide-[#F2EFE6]">
                     @forelse($reservasiList as $item)
                         @php
-                            $isSelected = $selectedReservasi && $selectedReservasi->id_reservasi === $item->id_reservasi;
                             $statusColor = match ($item->status_reservasi) {
                                 'Lunas'   => 'text-[#1E6F43]',
                                 'Pending' => 'text-[#9A7B2C]',
                                 default   => 'text-[#B91C1C]',
                             };
                         @endphp
-                        <tr class="{{ $isSelected ? 'bg-[#F5F1E6]' : 'hover:bg-[#FAF8F2]' }} transition">
+                        <tr class="hover:bg-[#FAF8F2] transition">
                             <td class="py-3.5 pr-4 pl-2 font-medium text-[#24342B] rounded-l-lg">
                                 {{ $item->kode_booking }}
                             </td>
                             <td class="py-3.5 px-3 text-[#24342B]">
                                 {{ $item->penyewa->nama ?? '-' }}
                             </td>
-                            <td class="py-3.5 px-3 text-[#24342B]">
+                            <td class="py-3.5 px-3 text-[#24342B] whitespace-nowrap">
                                 {{ \Carbon\Carbon::parse($item->tanggal_ci)->format('d') }}–{{ \Carbon\Carbon::parse($item->tanggal_co)->format('d M Y') }}
                             </td>
                             <td class="py-3.5 px-3 font-bold uppercase text-xs {{ $statusColor }}">
                                 {{ $item->status_reservasi }}
                             </td>
-                            <td class="py-3.5 px-3 text-[#24342B]">
+                            <td class="py-3.5 px-3 text-[#24342B] whitespace-nowrap">
                                 Rp {{ number_format($item->total_bayar, 0, ',', '.') }}
                             </td>
                             <td class="py-3.5 px-3 text-[#6B7268]">
                                 {{ $item->rumah->nama_rumah ?? '-' }}
                             </td>
                             <td class="py-3.5 pl-3 pr-2 text-right rounded-r-lg">
-                                <a href="{{ route('admin.reservasi.index', array_merge(request()->query(), ['detail' => $item->id_reservasi])) }}"
+                                <a href="{{ route('admin.reservasi.show', $item->id_reservasi) }}"
                                    class="inline-block px-5 py-1.5 rounded-lg bg-white border border-[#D9D2C0] hover:border-[#26382E] text-xs font-medium text-[#24342B] transition">
                                     Detail
                                 </a>
@@ -128,106 +137,4 @@
             </div>
         @endif
     </div>
-
-    <!-- Panel Detail Reservasi Terpilih -->
-    @if($selectedReservasi)
-        @php
-            $malam = max(1, \Carbon\Carbon::parse($selectedReservasi->tanggal_ci)->diffInDays(\Carbon\Carbon::parse($selectedReservasi->tanggal_co)));
-            $payTerakhir = $selectedReservasi->pembayaran->sortByDesc('id_pembayaran')->first();
-            $detailColor = match ($selectedReservasi->status_reservasi) {
-                'Lunas'   => 'text-[#1E6F43]',
-                'Pending' => 'text-[#9A7B2C]',
-                default   => 'text-[#B91C1C]',
-            };
-        @endphp
-        <div class="bg-white rounded-2xl border border-[#ECE7DA] p-7">
-            <h3 class="text-base font-bold text-[#24342B] mb-6">
-                Detail reservasi &nbsp;•&nbsp; {{ $selectedReservasi->kode_booking }}
-            </h3>
-
-            <form method="POST" action="{{ route('admin.reservasi.update-status', $selectedReservasi->id_reservasi) }}">
-                @csrf
-                @method('PATCH')
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <!-- Kolom 1: Data Tamu & Unit -->
-                    <div class="space-y-1.5">
-                        <p class="text-xl font-bold text-[#24342B]">{{ $selectedReservasi->penyewa->nama ?? '-' }}</p>
-                        <p class="text-sm text-[#6B7268]">{{ $selectedReservasi->penyewa->no_hp ?? '-' }}</p>
-                        <p class="text-sm text-[#6B7268]">{{ $selectedReservasi->penyewa->email ?? '-' }}</p>
-
-                        <p class="text-sm text-[#24342B] pt-3">
-                            {{ \Carbon\Carbon::parse($selectedReservasi->tanggal_ci)->format('d') }}–{{ \Carbon\Carbon::parse($selectedReservasi->tanggal_co)->format('d F Y') }} &nbsp;•&nbsp; {{ $malam }} malam
-                        </p>
-                        <p class="text-sm font-medium text-[#24342B]">
-                            {{ $selectedReservasi->rumah->nama_rumah ?? '-' }} ({{ $selectedReservasi->jumlah_tamu }} tamu)
-                        </p>
-                    </div>
-
-                    <!-- Kolom 2: Status Pembayaran & Dropdown Update -->
-                    <div class="space-y-4">
-                        <div>
-                            <p class="text-xs text-[#6B7268]">Pembayaran</p>
-                            <p class="text-lg font-bold mt-0.5 {{ $detailColor }}">
-                                {{ $selectedReservasi->status_reservasi }} &nbsp;•&nbsp; Rp {{ number_format($selectedReservasi->total_bayar, 0, ',', '.') }}
-                            </p>
-                        </div>
-
-                        <div>
-                            <label for="status_reservasi" class="block text-xs text-[#6B7268] mb-1.5">
-                                Status reservasi (Verifikasi / Pembatalan)
-                            </label>
-                            <select id="status_reservasi" name="status_reservasi"
-                                    class="w-full px-4 py-2.5 rounded-lg bg-white border border-[#D9D2C0] text-sm font-medium text-[#24342B] focus:outline-none focus:border-[#26382E]">
-                                <option value="Pending" @selected($selectedReservasi->status_reservasi === 'Pending')>Pending</option>
-                                <option value="Lunas" @selected($selectedReservasi->status_reservasi === 'Lunas')>Lunas (Terverifikasi)</option>
-                                <option value="Batal" @selected($selectedReservasi->status_reservasi === 'Batal')>Batal</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Kolom 3: Info Midtrans & Audit Admin -->
-                    <div class="space-y-3 text-sm">
-                        <div>
-                            <p class="text-xs text-[#6B7268]">Info transaksi Midtrans</p>
-                            @if($payTerakhir)
-                                <p class="text-[#24342B] font-medium mt-1">{{ $payTerakhir->order_id_midtrans }}</p>
-                                <p class="text-xs text-[#6B7268] mt-0.5">
-                                    Metode: {{ strtoupper(str_replace('_', ' ', $payTerakhir->metode_pembayaran ?? 'Belum dipilih')) }}
-                                    &nbsp;•&nbsp; Status Gateway: <strong>{{ $payTerakhir->status_bayar }}</strong>
-                                </p>
-                            @else
-                                <p class="text-[#6B7268] mt-1">Belum ada transaksi Midtrans.</p>
-                            @endif
-                        </div>
-
-                        <div>
-                            <p class="text-xs text-[#6B7268]">Jejak verifikasi admin</p>
-                            <p class="text-xs text-[#24342B] mt-0.5">
-                                {{ $selectedReservasi->admin ? 'Diperbarui oleh ' . $selectedReservasi->admin->username : 'Belum diubah manual oleh admin.' }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-7 pt-5 border-t border-[#ECE7DA] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <p class="text-xs text-[#6B7268]">
-                        Pembatalan reservasi berbayar perlu konfirmasi tamu dan proses refund terpisah.
-                    </p>
-
-                    <div class="flex items-center gap-3">
-                        <a href="{{ route('pembayaran.show', $selectedReservasi->kode_booking) }}" target="_blank"
-                           class="px-4 py-2.5 rounded-lg border border-[#D9D2C0] hover:bg-[#F5F1E6] text-xs font-medium text-[#24342B] transition">
-                            Lihat Halaman Bayar
-                        </a>
-                        <button type="submit"
-                                onclick="return confirm('Simpan perubahan status reservasi ini?')"
-                                class="px-8 py-2.5 rounded-lg bg-[#26382E] hover:bg-[#1D2C24] text-white text-sm font-medium transition">
-                            Simpan perubahan
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    @endif
 @endsection

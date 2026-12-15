@@ -21,16 +21,21 @@ class PemesananController extends Controller
     public function index(Request $request)
     {
         $request->validate([
-            'q'      => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:Pending,Lunas,Batal'],
-            'bulan'  => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
-            'detail' => ['nullable', 'integer'],
+            'q'        => ['nullable', 'string', 'max:100'],
+            'status'   => ['nullable', 'in:Pending,Lunas,Batal'],
+            'bulan'    => ['nullable', 'regex:/^\d{4}-\d{2}$/'],
+            'per_page' => ['nullable', 'in:10,25,50,100,all'],
         ]);
 
-        $query = $this->buildReservasiQuery($request);
-        $reservasiList = $query->paginate(10)->withQueryString();
+        $perPage = $request->input('per_page', '10');
+        $query   = $this->buildReservasiQuery($request);
 
-        // Daftar pilihan bulan yang tersedia di database (plus bulan berjalan)
+        $limit = $perPage === 'all'
+            ? max(1, (clone $query)->count())
+            : (int) $perPage;
+
+        $reservasiList = $query->paginate($limit)->withQueryString();
+
         $daftarBulan = Reservasi::selectRaw("DATE_FORMAT(tanggal_ci, '%Y-%m') as ym")
             ->distinct()
             ->orderByDesc('ym')
@@ -39,20 +44,10 @@ class PemesananController extends Controller
             ->unique()
             ->values();
 
-        // Ambil reservasi yang dipilih untuk panel Detail di bagian bawah
-        $selectedReservasi = null;
-        if ($request->filled('detail')) {
-            $selectedReservasi = Reservasi::with(['penyewa', 'rumah', 'diskon', 'admin', 'pembayaran'])
-                ->find($request->integer('detail'));
-        }
-        if (!$selectedReservasi) {
-            $selectedReservasi = $reservasiList->first();
-        }
-
         return view('admin.pemesanan.index', compact(
             'reservasiList',
             'daftarBulan',
-            'selectedReservasi'
+            'perPage'
         ));
     }
 
@@ -172,11 +167,13 @@ class PemesananController extends Controller
     public function logMidtrans(Request $request)
     {
         $request->validate([
-            'q'       => ['nullable', 'string', 'max:100'],
-            'status'  => ['nullable', 'in:pending,settlement,capture,expire,cancel,deny'],
-            'tanggal' => ['nullable', 'date'],
-            'detail'  => ['nullable', 'integer'],
+            'q'        => ['nullable', 'string', 'max:100'],
+            'status'   => ['nullable', 'in:pending,settlement,capture,expire,cancel,deny'],
+            'tanggal'  => ['nullable', 'date'],
+            'per_page' => ['nullable', 'in:10,25,50,100,all'],
         ]);
+
+        $perPage = $request->input('per_page', '10');
 
         $query = LogMidtrans::with(['pembayaran.reservasi.penyewa', 'pembayaran.reservasi.rumah'])
             ->orderByDesc('waktu_diterima')
@@ -201,32 +198,29 @@ class PemesananController extends Controller
             $query->whereDate('waktu_diterima', $request->string('tanggal')->toString());
         }
 
-        $logs = $query->paginate(10)->withQueryString();
+        $limit = $perPage === 'all'
+            ? max(1, (clone $query)->count())
+            : (int) $perPage;
 
-        // Pilih log aktif untuk panel Detail di bawah
-        $selectedLog = null;
-        if ($request->filled('detail')) {
-            $selectedLog = LogMidtrans::with(['pembayaran.reservasi.penyewa', 'pembayaran.reservasi.rumah'])
-                ->find($request->integer('detail'));
-        }
-        if (!$selectedLog) {
-            $selectedLog = $logs->first();
-        }
+        $logs = $query->paginate($limit)->withQueryString();
 
-        // Ambil seluruh riwayat notifikasi untuk pembayaran yang dipilih (Jejak notifikasi server)
-        $jejakNotifikasi = collect();
-        if ($selectedLog) {
-            $jejakNotifikasi = LogMidtrans::where('id_pembayaran', $selectedLog->id_pembayaran)
-                ->orderBy('waktu_diterima')
-                ->orderBy('id_log')
-                ->get();
-        }
+        return view('admin.pemesanan.log-midtrans', compact('logs', 'perPage'));
+    }
 
-        return view('admin.pemesanan.log-midtrans', compact(
-            'logs',
-            'selectedLog',
-            'jejakNotifikasi'
-        ));
+    /**
+     * Halaman Detail Payload & Jejak Notifikasi Midtrans (Terpisah)
+     */
+    public function showLogMidtrans(int $id_log)
+    {
+        $log = LogMidtrans::with(['pembayaran.reservasi.penyewa', 'pembayaran.reservasi.rumah'])
+            ->findOrFail($id_log);
+
+        $jejakNotifikasi = LogMidtrans::where('id_pembayaran', $log->id_pembayaran)
+            ->orderBy('waktu_diterima')
+            ->orderBy('id_log')
+            ->get();
+
+        return view('admin.pemesanan.log-midtrans-show', compact('log', 'jejakNotifikasi'));
     }
 
     /**
@@ -344,6 +338,25 @@ class PemesananController extends Controller
         }
 
         return back()->with('success', "Sinkronisasi selesai: {$diperiksa} transaksi pending diperiksa, {$diperbarui} pembaruan tercatat.");
+    }
+
+    /**
+     * Halaman Detail & Ubah Status Reservasi (Terpisah)
+     */
+    public function show(int $id_reservasi)
+    {
+        $reservasi = Reservasi::with([
+            'penyewa',
+            'rumah',
+            'diskon',
+            'admin',
+            'pembayaran' => fn ($q) => $q->orderByDesc('id_pembayaran'),
+        ])->findOrFail($id_reservasi);
+
+        $durasiMalam = max(1, Carbon::parse($reservasi->tanggal_ci)
+            ->diffInDays(Carbon::parse($reservasi->tanggal_co)));
+
+        return view('admin.pemesanan.show', compact('reservasi', 'durasiMalam'));
     }
 
     /**

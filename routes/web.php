@@ -37,6 +37,17 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'throttle:60,1
     Route::post('/log-midtrans/sinkron', [PemesananController::class, 'sinkronMidtrans'])->name('log-midtrans.sinkron');
 });
 
+Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'throttle:60,1'])->group(function () {
+    Route::get('/reservasi', [PemesananController::class, 'index'])->name('reservasi.index');
+    Route::get('/reservasi/export', [PemesananController::class, 'export'])->name('reservasi.export');
+    Route::get('/reservasi/{id_reservasi}', [PemesananController::class, 'show'])->name('reservasi.show');
+    Route::patch('/reservasi/{id_reservasi}/status', [PemesananController::class, 'updateStatus'])->name('reservasi.update-status');
+
+    Route::get('/log-midtrans', [PemesananController::class, 'logMidtrans'])->name('log-midtrans.index');
+    Route::post('/log-midtrans/sinkron', [PemesananController::class, 'sinkronMidtrans'])->name('log-midtrans.sinkron');
+    Route::get('/log-midtrans/{id_log}', [PemesananController::class, 'showLogMidtrans'])->name('log-midtrans.show');
+});
+
 Route::middleware('throttle:30,1')->group(function () {
     Route::get('/pembayaran/{kode_booking}', [PembayaranController::class, 'show'])->name('pembayaran.show');
     Route::get('/pembayaran/{kode_booking}/sukses', [PembayaranController::class, 'sukses'])->name('pembayaran.sukses');
