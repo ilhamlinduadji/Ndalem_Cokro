@@ -12,12 +12,13 @@ Route::get('/', function () {
 // === ROUTE ARIF ===
 use App\Http\Controllers\PenyewaAuthController;
 use App\Http\Controllers\ReservasiController;
-
 use App\Http\Controllers\KalenderController;
 
-Route::get('/admin/kalender', [KalenderController::class, 'indexAdmin'])->name('admin.kalender.index');
-Route::post('/admin/kalender/blokir', [KalenderController::class, 'simpanBlokir'])->name('admin.kalender.blokir.simpan');
-Route::delete('/admin/kalender/blokir/{idBlokir}', [KalenderController::class, 'hapusBlokir'])->name('admin.kalender.blokir.hapus');
+Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'throttle:60,1'])->group(function () {
+    Route::get('/kalender', [KalenderController::class, 'index'])->name('kalender.index');
+    Route::post('/kalender/blokir', [KalenderController::class, 'store'])->name('kalender.store');
+    Route::delete('/kalender/blokir/{id_blokir}', [KalenderController::class, 'destroy'])->name('kalender.destroy');
+});
 
 Route::get('/login', [PenyewaAuthController::class, 'showLogin'])->name('penyewa.login');
 Route::get('/auth/google', [PenyewaAuthController::class, 'redirectGoogle'])->name('penyewa.google.redirect');

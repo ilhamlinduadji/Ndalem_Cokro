@@ -1,486 +1,413 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kelola Kalender — Ndalem Cokro Admin</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        cokroPage: '#f5f1e8',
-                        cokroCard: '#ffffff',
-                        cokroInput: '#f4f1ea',
-                        cokroSidebar: '#23332b',
-                        cokroActive: '#b89448',
-                        cokroForest: '#24332b',
-                        cokroBorder: '#e5e0d5',
-                        cokroInk: '#1f2421',
-                        cokroMuted: '#6b726e',
+@extends('layouts.admin')
+
+@section('title', 'Kelola Kalender — Ndalem Cokro')
+@section('header_title', 'Kelola Kalender & Ketersediaan Rumah')
+
+@section('content')
+<div class="min-h-screen bg-[#F6F3EA] p-4 sm:p-6 lg:p-8 space-y-6">
+
+    {{-- Notifikasi Sukses --}}
+    @if (session('success'))
+        <div class="rounded-xl border border-[#86C59A] bg-[#E8F5EC] px-4 py-3 text-sm font-medium text-[#1E6F43]">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    {{-- Notifikasi Error Validasi / Bentrok Jadwal --}}
+    @if ($errors->any())
+        <div class="rounded-xl border border-[#E58D8D] bg-[#FDECEC] px-4 py-3.5 text-sm text-[#C53030] space-y-1">
+            <p class="font-semibold">Gagal menyimpan blokir jadwal:</p>
+            <ul class="list-disc list-inside space-y-0.5">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- Grid Utama: Kiri (Kalender 7 Kolom), Kanan (Form Tambah Blokir) --}}
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        {{-- Kolom Kiri: Filter Rumah, Navigasi Bulan/Tahun, dan Grid Kalender --}}
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-[#ECE7DA] p-6 space-y-5">
+
+            {{-- Header Kontrol: Pilih Rumah + Navigasi < Bulan Tahun > --}}
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#ECE7DA] pb-4">
+                <form id="filterKalenderForm" method="GET" action="{{ route('admin.kalender.index') }}" class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="tahun" id="inputTahun" value="{{ $tahun }}">
+                    <input type="hidden" name="bulan" id="inputBulan" value="{{ $bulan }}">
+
+                    <label for="selectRumah" class="text-xs font-semibold uppercase tracking-wider text-[#5C665E]">
+                        Unit Rumah
+                    </label>
+                    <select
+                        id="selectRumah"
+                        name="id_rumah"
+                        onchange="this.form.submit()"
+                        class="rounded-lg border border-[#DCD5C3] bg-[#F6F3EA] px-3.5 py-2 text-sm font-medium text-[#1F2D24] focus:border-[#B59A5B] focus:outline-none focus:ring-2 focus:ring-[#B59A5B]/30"
+                    >
+                        @forelse ($rumahList as $rumah)
+                            <option value="{{ $rumah->id_rumah }}" {{ optional($selectedRumah)->id_rumah == $rumah->id_rumah ? 'selected' : '' }}>
+                                {{ $rumah->nama_rumah }}
+                            </option>
+                        @empty
+                            <option value="">Belum ada unit rumah</option>
+                        @endforelse
+                    </select>
+                </form>
+
+                {{-- Navigasi Bulan / Tahun --}}
+                <div class="flex items-center justify-between sm:justify-end gap-2">
+                    <button
+                        type="button"
+                        id="btnPrevBulan"
+                        data-tahun="{{ $prevTahun }}"
+                        data-bulan="{{ $prevBulan }}"
+                        title="Bulan Sebelumnya"
+                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCD5C3] bg-[#F6F3EA] text-[#1F2D24] hover:border-[#B59A5B] hover:bg-[#EFE9D8] transition cursor-pointer"
+                    >
+                        <
+                    </button>
+
+                    <div class="min-w-[140px] text-center text-sm font-semibold text-[#1F2D24]">
+                        {{ $labelBulan }}
+                    </div>
+
+                    <button
+                        type="button"
+                        id="btnNextBulan"
+                        data-tahun="{{ $nextTahun }}"
+                        data-bulan="{{ $nextBulan }}"
+                        title="Bulan Berikutnya"
+                        class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#DCD5C3] bg-[#F6F3EA] text-[#1F2D24] hover:border-[#B59A5B] hover:bg-[#EFE9D8] transition cursor-pointer"
+                    >
+                        >
+                    </button>
+                </div>
+            </div>
+
+            {{-- Legenda Warna Status --}}
+            <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+                <span class="inline-flex items-center gap-1.5 rounded-md bg-[#E8F5EC] border border-[#86C59A] text-[#1E6F43] px-2.5 py-1">
+                    <span class="h-2 w-2 rounded-full bg-[#1E6F43]"></span>
+                    Tersedia
+                </span>
+                <span class="inline-flex items-center gap-1.5 rounded-md bg-[#FDECEC] border border-[#E58D8D] text-[#C53030] px-2.5 py-1">
+                    <span class="h-2 w-2 rounded-full bg-[#C53030]"></span>
+                    Terisi / Booked (Lunas)
+                </span>
+                <span class="inline-flex items-center gap-1.5 rounded-md bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E] px-2.5 py-1">
+                    <span class="h-2 w-2 rounded-full bg-[#92400E]"></span>
+                    Tutup / Perbaikan (Blokir)
+                </span>
+            </div>
+
+            {{-- Panel Detail Tanggal Saat Diklik / Hover --}}
+            <div id="infoTanggalBox" class="rounded-xl border border-[#ECE7DA] bg-[#FAF8F3] px-4 py-2.5 text-xs text-[#3C483F] flex items-center justify-between gap-2">
+                <span id="infoTanggalText">Klik atau arahkan kursor ke tanggal pada kalender untuk melihat detail reservasi atau alasan blokir.</span>
+                <span class="shrink-0 font-semibold text-[#B59A5B]">{{ optional($selectedRumah)->nama_rumah ?? '-' }}</span>
+            </div>
+
+            {{-- Header Hari (Sen - Min) --}}
+            <div class="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-[#5C665E]">
+                <div>Sen</div>
+                <div>Sel</div>
+                <div>Rab</div>
+                <div>Kam</div>
+                <div>Jum</div>
+                <div>Sab</div>
+                <div>Min</div>
+            </div>
+
+            {{-- Grid 7 Kolom Tanggal --}}
+            @if ($selectedRumah)
+                <div class="grid grid-cols-7 gap-2">
+                    @foreach ($kalenderGrid as $cell)
+                        @if ($cell['kosong'])
+                            <div class="h-16 sm:h-20 rounded-xl bg-[#FAF8F3]/60 border border-dashed border-[#ECE7DA]"></div>
+                        @else
+                            @php
+                                $status = $cell['status'];
+                                $colorClass = match ($status) {
+                                    'terisi' => 'bg-[#FDECEC] border border-[#E58D8D] text-[#C53030]',
+                                    'diblokir' => 'bg-[#FEF3C7] border border-[#F59E0B] text-[#92400E]',
+                                    default => 'bg-[#E8F5EC] border border-[#86C59A] text-[#1E6F43]',
+                                };
+
+                                $badgeLabel = match ($status) {
+                                    'terisi' => $cell['kode_booking'] ?? 'Booked',
+                                    'diblokir' => 'Tutup',
+                                    default => 'Tersedia',
+                                };
+
+                                $detailInfo = match ($status) {
+                                    'terisi' => "Tanggal {$cell['tanggal']} — Terisi / Booked (Lunas) | Kode: {$cell['kode_booking']} | Tamu: {$cell['nama_tamu']}",
+                                    'diblokir' => "Tanggal {$cell['tanggal']} — Tutup / Perbaikan | Alasan: {$cell['alasan_blokir']}",
+                                    default => "Tanggal {$cell['tanggal']} — Tersedia untuk reservasi atau blokir jadwal.",
+                                };
+                            @endphp
+                            <button
+                                type="button"
+                                data-tanggal="{{ $cell['tanggal'] }}"
+                                data-status="{{ $status }}"
+                                data-detail="{{ $detailInfo }}"
+                                class="kalender-day h-16 sm:h-20 rounded-xl p-1.5 sm:p-2 text-left flex flex-col justify-between transition hover:ring-2 hover:ring-[#B59A5B] cursor-pointer {{ $colorClass }} {{ $cell['tanggal'] === $todayDate ? 'ring-2 ring-[#26382E]' : '' }}"
+                            >
+                                <div class="flex items-center justify-between w-full">
+                                    <span class="text-xs sm:text-sm font-bold leading-none">{{ $cell['hari'] }}</span>
+                                    @if ($cell['tanggal'] === $todayDate)
+                                        <span class="text-[10px] font-semibold uppercase px-1 rounded bg-[#26382E] text-white">Hari Ini</span>
+                                    @endif
+                                </div>
+                                <span class="text-[10px] sm:text-[11px] font-semibold truncate w-full">
+                                    {{ $badgeLabel }}
+                                </span>
+                            </button>
+                        @endif
+                    @endforeach
+                </div>
+            @else
+                <div class="rounded-xl border border-[#ECE7DA] bg-[#FAF8F3] p-6 text-center text-sm text-[#5C665E]">
+                    Belum ada data rumah yang tersedia.
+                </div>
+            @endif
+        </div>
+
+        {{-- Kolom Kanan: Form Tambah Blokir Jadwal --}}
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-[#ECE7DA] p-6 space-y-5">
+            <div class="border-b border-[#ECE7DA] pb-3">
+                <h2 class="text-base font-bold text-[#1F2D24]">Tambah Blokir Jadwal</h2>
+                <p class="text-xs text-[#5C665E] mt-0.5">
+                    Blokir tanggal manual untuk renovasi/perbaikan atau booking offline/walk-in. Otomatis menolak jika bentrok dengan reservasi Lunas.
+                </p>
+            </div>
+
+            <form method="POST" action="{{ route('admin.kalender.store') }}" class="space-y-4">
+                @csrf
+
+                <div>
+                    <label for="formIdRumah" class="block text-xs font-semibold uppercase tracking-wider text-[#3C483F] mb-1.5">
+                        Unit Rumah <span class="text-[#C53030]">*</span>
+                    </label>
+                    <select
+                        id="formIdRumah"
+                        name="id_rumah"
+                        required
+                        class="w-full rounded-lg border border-[#DCD5C3] bg-[#FAF8F3] px-3.5 py-2.5 text-sm text-[#1F2D24] focus:border-[#B59A5B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B59A5B]/30"
+                    >
+                        @foreach ($rumahList as $rumah)
+                            <option
+                                value="{{ $rumah->id_rumah }}"
+                                {{ (int) old('id_rumah', optional($selectedRumah)->id_rumah) === (int) $rumah->id_rumah ? 'selected' : '' }}
+                            >
+                                {{ $rumah->nama_rumah }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="tanggalMulai" class="block text-xs font-semibold uppercase tracking-wider text-[#3C483F] mb-1.5">
+                            Tanggal Mulai <span class="text-[#C53030]">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            id="tanggalMulai"
+                            name="tanggal_mulai"
+                            min="{{ $todayDate }}"
+                            value="{{ old('tanggal_mulai') }}"
+                            required
+                            class="w-full rounded-lg border border-[#DCD5C3] bg-[#FAF8F3] px-3.5 py-2.5 text-sm text-[#1F2D24] focus:border-[#B59A5B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B59A5B]/30"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="tanggalSelesai" class="block text-xs font-semibold uppercase tracking-wider text-[#3C483F] mb-1.5">
+                            Tanggal Selesai <span class="text-[#C53030]">*</span>
+                        </label>
+                        <input
+                            type="date"
+                            id="tanggalSelesai"
+                            name="tanggal_selesai"
+                            min="{{ old('tanggal_mulai', $todayDate) }}"
+                            value="{{ old('tanggal_selesai') }}"
+                            required
+                            class="w-full rounded-lg border border-[#DCD5C3] bg-[#FAF8F3] px-3.5 py-2.5 text-sm text-[#1F2D24] focus:border-[#B59A5B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B59A5B]/30"
+                        >
+                    </div>
+                </div>
+
+                <div>
+                    <label for="alasanBlokir" class="block text-xs font-semibold uppercase tracking-wider text-[#3C483F] mb-1.5">
+                        Keterangan / Alasan Blokir <span class="text-[#C53030]">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="alasanBlokir"
+                        name="alasan_blokir"
+                        maxlength="500"
+                        value="{{ old('alasan_blokir') }}"
+                        placeholder="Contoh: Perbaikan AC atau Booking Walk-in"
+                        required
+                        class="w-full rounded-lg border border-[#DCD5C3] bg-[#FAF8F3] px-3.5 py-2.5 text-sm text-[#1F2D24] placeholder:text-[#8A948D] focus:border-[#B59A5B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B59A5B]/30"
+                    >
+                </div>
+
+                <button
+                    type="submit"
+                    class="w-full rounded-lg bg-[#26382E] hover:bg-[#1D2C24] text-white font-semibold text-sm py-2.5 px-4 transition cursor-pointer"
+                >
+                    Simpan Blokir Jadwal
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {{-- Bagian Bawah: Daftar Aturan Blokir Aktif untuk Rumah Terpilih --}}
+    <div class="bg-white rounded-2xl border border-[#ECE7DA] p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[#ECE7DA] pb-3">
+            <div>
+                <h2 class="text-base font-bold text-[#1F2D24]">
+                    Daftar Aturan Blokir Aktif — {{ optional($selectedRumah)->nama_rumah ?? 'Semua Unit' }}
+                </h2>
+                <p class="text-xs text-[#5C665E]">
+                    Menghapus aturan blokir akan langsung membuka kembali tanggal menjadi Tersedia di kalender admin maupun publik.
+                </p>
+            </div>
+            <span class="inline-flex items-center rounded-full bg-[#F6F3EA] border border-[#B59A5B]/50 px-3 py-1 text-xs font-semibold text-[#1F2D24]">
+                {{ $blokirAktif->count() }} Aturan Blokir
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="border-b border-[#ECE7DA] text-xs font-semibold uppercase tracking-wider text-[#5C665E] bg-[#FAF8F3]">
+                        <th class="py-3 px-4 rounded-tl-lg">Rentang Tanggal</th>
+                        <th class="py-3 px-4">Keterangan / Alasan</th>
+                        <th class="py-3 px-4">Dicatat Oleh</th>
+                        <th class="py-3 px-4 text-right rounded-tr-lg">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#ECE7DA]">
+                    @forelse ($blokirAktif as $item)
+                        <tr class="hover:bg-[#FAF8F3]/80 transition">
+                            <td class="py-3 px-4 font-medium text-[#1F2D24] whitespace-nowrap">
+                                <span class="inline-flex items-center rounded-md bg-[#FEF3C7] border border-[#F59E0B] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                                    {{ \Carbon\Carbon::parse($item->tanggal_mulai)->translatedFormat('d M Y') }}
+                                    →
+                                    {{ \Carbon\Carbon::parse($item->tanggal_selesai)->translatedFormat('d M Y') }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-4 text-[#1F2D24]">
+                                {{ $item->alasan_blokir }}
+                            </td>
+                            <td class="py-3 px-4 text-xs text-[#5C665E]">
+                                {{ optional($item->admin)->nama ?? optional($item->admin)->username ?? 'Admin #' . $item->id_admin }}
+                            </td>
+                            <td class="py-3 px-4 text-right whitespace-nowrap">
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.kalender.destroy', $item->id_blokir) }}"
+                                    onsubmit="return confirm('Buka kembali blokir jadwal tanggal {{ $item->tanggal_mulai }} s/d {{ $item->tanggal_selesai }}?');"
+                                    class="inline-block"
+                                >
+                                    @csrf
+                                    @method('DELETE')
+                                    <button
+                                        type="submit"
+                                        class="rounded-lg border border-[#E58D8D] bg-[#FDECEC] hover:bg-[#fbd5d5] px-3 py-1.5 text-xs font-semibold text-[#C53030] transition cursor-pointer"
+                                    >
+                                        Buka Kembali
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="py-6 px-4 text-center text-sm text-[#5C665E]">
+                                Belum ada aturan blokir jadwal aktif untuk unit ini.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+@endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const filterForm = document.getElementById('filterKalenderForm');
+    const inputTahun = document.getElementById('inputTahun');
+    const inputBulan = document.getElementById('inputBulan');
+    const btnPrev = document.getElementById('btnPrevBulan');
+    const btnNext = document.getElementById('btnNextBulan');
+    const infoText = document.getElementById('infoTanggalText');
+    const tanggalMulai = document.getElementById('tanggalMulai');
+    const tanggalSelesai = document.getElementById('tanggalSelesai');
+
+    function navigateMonth(tahun, bulan) {
+        if (!filterForm || !inputTahun || !inputBulan) return;
+        inputTahun.value = tahun;
+        inputBulan.value = bulan;
+        filterForm.submit();
+    }
+
+    if (btnPrev) {
+        btnPrev.addEventListener('click', function () {
+            navigateMonth(this.dataset.tahun, this.dataset.bulan);
+        });
+    }
+
+    if (btnNext) {
+        btnNext.addEventListener('click', function () {
+            navigateMonth(this.dataset.tahun, this.dataset.bulan);
+        });
+    }
+
+    document.querySelectorAll('.kalender-day').forEach(function (btn) {
+        const showDetail = function () {
+            if (infoText && btn.dataset.detail) {
+                infoText.textContent = btn.dataset.detail;
+            }
+        };
+
+        btn.addEventListener('mouseenter', showDetail);
+        btn.addEventListener('click', function () {
+            showDetail();
+
+            // Jika tanggal Tersedia dan >= hari ini, bantu isi tanggal_mulai jika masih kosong
+            const tgl = btn.dataset.tanggal;
+            const status = btn.dataset.status;
+            const today = "{{ $todayDate }}";
+
+            if (status === 'tersedia' && tgl && tgl >= today && tanggalMulai) {
+                if (!tanggalMulai.value) {
+                    tanggalMulai.value = tgl;
+                }
+                if (tanggalSelesai) {
+                    tanggalSelesai.min = tanggalMulai.value || today;
+                    if (!tanggalSelesai.value || tanggalSelesai.value < tanggalMulai.value) {
+                        tanggalSelesai.value = tanggalMulai.value;
                     }
                 }
             }
-        };
-    </script>
-    <style>
-        .st-tersedia {
-            background-color: #c8f0d8;
-            border-color: #52b77b;
-            color: #145c32;
-        }
-        .st-terisi {
-            background-color: #f9caca;
-            border-color: #dc6868;
-            color: #961c1c;
-        }
-        .st-diblokir {
-            background-color: #d4d7d9;
-            border-color: #989fa3;
-            color: #343a3e;
-        }
-        .st-pratinjau {
-            background-color: #fae39c;
-            border-color: #d4a32a;
-            color: #6b4c06;
-        }
-        .mode-btn.active {
-            background-color: #24332b;
-            color: #ffffff;
-            border-color: #24332b;
-        }
-        .month-box.active-range {
-            background-color: #fae39c;
-            border-color: #d4a32a;
-            color: #6b4c06;
-        }
-    </style>
-</head>
-<body class="m-0 bg-cokroPage text-cokroInk flex min-h-screen font-sans">
-    <aside class="w-[220px] bg-cokroSidebar text-white py-6 px-3.5 shrink-0">
-        <p class="text-[15px] font-bold tracking-[0.4px] m-0">ADMIN PANEL</p>
-        <p class="text-[11px] text-[#c7b27c] mt-1 mb-6">Ndalem Cokro System</p>
-        <a href="{{ url('/admin/dashboard') }}" class="block py-2.5 px-3.5 rounded-lg text-[#e2e7e4] no-underline text-[13px] mb-1.5 hover:bg-white/10">Dashboard Utama</a>
-        <a href="{{ route('admin.kalender.index') }}" class="block py-2.5 px-3.5 rounded-lg bg-cokroActive text-white font-semibold no-underline text-[13px] mb-1.5">Kelola Kalender</a>
-        <a href="{{ url('/admin/pemesanan') }}" class="block py-2.5 px-3.5 rounded-lg text-[#e2e7e4] no-underline text-[13px] mb-1.5 hover:bg-white/10">Kelola Reservasi</a>
-        <a href="{{ url('/admin/kelola-web') }}" class="block py-2.5 px-3.5 rounded-lg text-[#e2e7e4] no-underline text-[13px] mb-1.5 hover:bg-white/10">Informasi Website</a>
-        <a href="{{ url('/admin/midtrans') }}" class="block py-2.5 px-3.5 rounded-lg text-[#e2e7e4] no-underline text-[13px] mb-1.5 hover:bg-white/10">Log Midtrans</a>
-        @if(\Illuminate\Support\Facades\Route::has('admin.logout'))
-            <form method="POST" action="{{ route('admin.logout') }}" class="mt-2">
-                @csrf
-                <button type="submit" class="w-full text-left bg-transparent border-0 cursor-pointer py-2.5 px-3.5 rounded-lg text-[#e2e7e4] text-[13px] mb-1.5 hover:bg-white/10">Keluar (Logout)</button>
-            </form>
-        @elseif(\Illuminate\Support\Facades\Route::has('logout'))
-            <form method="POST" action="{{ route('logout') }}" class="mt-2">
-                @csrf
-                <button type="submit" class="w-full text-left bg-transparent border-0 cursor-pointer py-2.5 px-3.5 rounded-lg text-[#e2e7e4] text-[13px] mb-1.5 hover:bg-white/10">Keluar (Logout)</button>
-            </form>
-        @else
-            <a href="{{ url('/') }}" class="block py-2.5 px-3.5 rounded-lg text-[#e2e7e4] no-underline text-[13px] mb-1.5 mt-2 hover:bg-white/10">Keluar (Logout)</a>
-        @endif
-    </aside>
-
-    <div class="flex-1 flex flex-col min-w-0">
-        <header class="bg-cokroCard border-b border-cokroBorder py-3.5 px-7 flex justify-between items-center">
-            <span class="text-[16px] font-bold">Kelola Kalender</span>
-            <span class="text-[13px] text-cokroMuted">Selamat Datang, Admin Cokro</span>
-        </header>
-
-        <main class="pt-6 px-7 pb-10 max-w-[1200px] w-full">
-            <h1 class="text-[24px] font-bold m-0 mb-1">Atur ketersediaan & hari libur</h1>
-            <p class="text-[13px] text-cokroMuted m-0 mb-5">Buka check-in atau tutup pemesanan per rentang tanggal maupun bulan.</p>
-
-            @if(session('success'))
-                <div class="bg-[#c8f0d8] text-[#145c32] py-2.5 px-3.5 rounded-lg mb-3.5 text-[13px]">{{ session('success') }}</div>
-            @endif
-
-            @if($errors->any())
-                <div class="bg-[#f9caca] text-[#961c1c] py-2.5 px-3.5 rounded-lg mb-3.5 text-[13px]">
-                    <ul class="m-0 pl-[18px] list-disc">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            @php
-                $isSemuaUnit = empty($selectedRumahId);
-                $labelUnitPratinjau = $isSemuaUnit
-                    ? ('Semua Unit (Pratinjau: ' . (optional($previewRumah)->nama_rumah ?? 'Unit Pertama') . ')')
-                    : (optional($previewRumah)->nama_rumah ?? 'Unit Terpilih');
-            @endphp
-
-            <div class="grid grid-cols-1 lg:grid-cols-[1.25fr_0.95fr] gap-5 items-start">
-                <div>
-                    <section class="bg-cokroCard rounded-[14px] p-5 shadow-[0_3px_14px_rgba(31,36,33,0.04)] mb-[18px]" id="panelRentang">
-                        @php
-                            $prevPeriode = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->subMonth();
-                            $nextPeriode = \Carbon\Carbon::createFromDate($tahun, $bulan, 1)->addMonth();
-                        @endphp
-                        <div class="flex justify-between items-center gap-2.5 mb-2 flex-wrap">
-                            <h2 class="m-0 text-[17px] font-bold">{{ $labelBulan }} — {{ $labelUnitPratinjau }}</h2>
-                            <div class="flex gap-2">
-                                <a href="{{ route('admin.kalender.index', ['id_rumah' => $selectedRumahId, 'mode' => $selectedMode ?? 'rentang_tanggal', 'tahun' => $prevPeriode->year, 'bulan' => $prevPeriode->month]) }}" class="py-[7px] px-3 border border-[#dcd6ca] rounded-lg bg-cokroCard text-cokroInk text-[12px] font-semibold cursor-pointer no-underline">Bulan sebelumnya</a>
-                                <a href="{{ route('admin.kalender.index', ['id_rumah' => $selectedRumahId, 'mode' => $selectedMode ?? 'rentang_tanggal', 'tahun' => $nextPeriode->year, 'bulan' => $nextPeriode->month]) }}" class="py-[7px] px-3 border border-[#dcd6ca] rounded-lg bg-cokroCard text-cokroInk text-[12px] font-semibold cursor-pointer no-underline">Bulan berikutnya</a>
-                            </div>
-                        </div>
-                        @if($isSemuaUnit)
-                            <p class="text-[12px] text-cokroMuted m-0 mb-3">Kalender menampilkan pratinjau unit acuan {{ optional($previewRumah)->nama_rumah ?? 'pertama' }}; penyimpanan akan berlaku ke semua unit.</p>
-                        @endif
-
-                        <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] text-cokroMuted mb-1.5 font-semibold">
-                            <div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div><div>Min</div>
-                        </div>
-                        <div class="grid grid-cols-7 gap-1.5">
-                            @foreach($kalenderPreview as $item)
-                                @php
-                                    $stClass = match($item['status']) {
-                                        'terisi' => 'st-terisi',
-                                        'diblokir' => 'st-diblokir',
-                                        default => 'st-tersedia',
-                                    };
-                                    $stText = match($item['status']) {
-                                        'terisi' => 'Terisi',
-                                        'diblokir' => 'Tutup',
-                                        default => 'Buka',
-                                    };
-                                @endphp
-                                <div class="day rounded-lg py-2 px-1.5 min-h-[54px] text-[12px] border {{ $stClass }}" data-tgl="{{ $item['tanggal'] }}">
-                                    <strong class="block text-[13px]">{{ \Carbon\Carbon::parse($item['tanggal'])->day }}</strong>
-                                    <span>{{ $stText }}</span>
-                                </div>
-                            @endforeach
-                        </div>
-                        <div class="flex flex-wrap gap-3.5 items-center text-[12px] text-cokroMuted mt-3">
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#c8f0d8] border-[#52b77b]"></i>Buka</span>
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#f9caca] border-[#dc6868]"></i>Terisi</span>
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#d4d7d9] border-[#989fa3]"></i>Tutup</span>
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#fae39c] border-[#d4a32a]"></i>Rentang input yang akan ditutup</span>
-                        </div>
-                    </section>
-
-                    <section class="bg-cokroCard rounded-[14px] p-5 shadow-[0_3px_14px_rgba(31,36,33,0.04)] mb-[18px] hidden" id="panelBulanPenuh">
-                        <div class="flex justify-between items-center gap-2.5 mb-1 flex-wrap">
-                            <h2 class="m-0 text-[17px] font-bold">Pilih rentang bulan • {{ $tahun }} — {{ $labelUnitPratinjau }}</h2>
-                            <button type="button" id="btnResetBulan" class="py-1 px-2.5 border border-[#dcd6ca] rounded-lg bg-cokroCard text-cokroInk text-[12px] font-semibold cursor-pointer">Reset bulan</button>
-                        </div>
-                        <p class="text-[12px] text-cokroMuted m-0 mb-3">
-                            Klik bulan awal lalu bulan akhir untuk memilih rentang bulan yang akan ditutup atau dibuka.
-                            @if($isSemuaUnit)
-                                Pratinjau status bulan mengacu pada {{ optional($previewRumah)->nama_rumah ?? 'unit pertama' }}, dan saat disimpan berlaku untuk semua unit.
-                            @endif
-                        </p>
-                        <div class="grid grid-cols-3 gap-2.5 mt-3" id="monthsGrid">
-                            @for($m = 1; $m <= 12; $m++)
-                                @php
-                                    $ym = sprintf('%04d-%02d', $tahun, $m);
-                                    $stBulan = $statusBulanTahunan[$ym] ?? 'tersedia';
-                                    $bulanClass = match($stBulan) {
-                                        'terisi' => 'st-terisi',
-                                        'diblokir', 'sebagian_tutup' => 'st-diblokir',
-                                        default => 'st-tersedia',
-                                    };
-                                    $bulanSubLabel = match($stBulan) {
-                                        'terisi' => 'Ada reservasi',
-                                        'diblokir' => 'Tutup',
-                                        'sebagian_tutup' => 'Sebagian tutup',
-                                        default => 'Buka',
-                                    };
-                                @endphp
-                                <button type="button" class="month-box py-3 px-2.5 text-center rounded-lg text-[13px] font-semibold cursor-pointer border {{ $bulanClass }}" data-ym="{{ $ym }}">
-                                    <span class="block">{{ \Carbon\Carbon::createFromDate($tahun, $m, 1)->translatedFormat('F') }}</span>
-                                    <span class="block text-[11px] font-normal mt-0.5 opacity-90">{{ $bulanSubLabel }}</span>
-                                </button>
-                            @endfor
-                        </div>
-                        <div class="flex flex-wrap gap-3.5 items-center text-[12px] text-cokroMuted mt-3">
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#c8f0d8] border-[#52b77b]"></i>Buka</span>
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#f9caca] border-[#dc6868]"></i>Terisi</span>
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#d4d7d9] border-[#989fa3]"></i>Tutup</span>
-                            <span class="inline-flex items-center gap-1.5"><i class="w-3.5 h-3.5 rounded-[4px] inline-block border bg-[#fae39c] border-[#d4a32a]"></i>Rentang bulan terpilih</span>
-                        </div>
-                    </section>
-                </div>
-
-                <section class="bg-cokroCard rounded-[14px] p-5 shadow-[0_3px_14px_rgba(31,36,33,0.04)] mb-[18px]">
-                    <h2 class="m-0 mb-3.5 text-[17px] font-bold">Atur jadwal</h2>
-
-                    <div class="grid grid-cols-2 gap-2.5 mb-3.5">
-                        <button type="button" class="mode-btn active py-[9px] px-3 rounded-lg border border-[#d5d0c5] bg-cokroCard text-cokroInk text-[13px] font-semibold cursor-pointer" id="tabRentang">Rentang tanggal</button>
-                        <button type="button" class="mode-btn py-[9px] px-3 rounded-lg border border-[#d5d0c5] bg-cokroCard text-cokroInk text-[13px] font-semibold cursor-pointer" id="tabBulan">Bulan penuh</button>
-                    </div>
-
-                    <form method="POST" action="{{ route('admin.kalender.blokir.simpan') }}" id="formBlokirAdmin">
-                        @csrf
-                        <input type="hidden" name="mode" id="modeInput" value="{{ old('mode', $selectedMode ?? 'rentang_tanggal') }}">
-                        <input type="hidden" name="status_ketersediaan" id="statusKetersediaanInput" value="{{ old('status_ketersediaan', 'tutup') }}">
-
-                        <div class="mb-3">
-                            <label for="blokir_id_rumah" class="block text-[12px] font-semibold mb-[5px]">Unit penginapan</label>
-                            <select name="id_rumah" id="blokir_id_rumah" class="w-full min-w-0 py-[9px] px-2.5 rounded-lg border border-[#e6e1d6] bg-cokroInput text-[13px] text-cokroInk">
-                                <option value="">Semua unit</option>
-                                @foreach($rumahList as $rumah)
-                                    <option value="{{ $rumah->id_rumah }}" {{ (string) old('id_rumah', $selectedRumahId) === (string) $rumah->id_rumah ? 'selected' : '' }}>
-                                        {{ $rumah->nama_rumah }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <div id="fieldsRentang">
-                            <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3.5 mb-3">
-                                <div class="min-w-0">
-                                    <label for="tanggal_mulai" class="block text-[12px] font-semibold mb-[5px]">Tanggal mulai</label>
-                                    <input type="date" name="tanggal_mulai" id="tanggal_mulai" value="{{ old('tanggal_mulai') }}" class="w-full min-w-0 py-[9px] px-2.5 rounded-lg border border-[#e6e1d6] bg-cokroInput text-[13px] text-cokroInk">
-                                </div>
-                                <div class="min-w-0">
-                                    <label for="tanggal_selesai" class="block text-[12px] font-semibold mb-[5px]">Tanggal akhir</label>
-                                    <input type="date" name="tanggal_selesai" id="tanggal_selesai" value="{{ old('tanggal_selesai') }}" class="w-full min-w-0 py-[9px] px-2.5 rounded-lg border border-[#e6e1d6] bg-cokroInput text-[13px] text-cokroInk">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div id="fieldsBulan" class="hidden">
-                            <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3.5 mb-3">
-                                <div class="min-w-0">
-                                    <label for="bulan_mulai" class="block text-[12px] font-semibold mb-[5px]">Bulan mulai</label>
-                                    <input type="month" name="bulan_mulai" id="bulan_mulai" value="{{ old('bulan_mulai') }}" class="w-full min-w-0 py-[9px] px-2.5 rounded-lg border border-[#e6e1d6] bg-cokroInput text-[13px] text-cokroInk">
-                                </div>
-                                <div class="min-w-0">
-                                    <label for="bulan_akhir" class="block text-[12px] font-semibold mb-[5px]">Bulan akhir</label>
-                                    <input type="month" name="bulan_akhir" id="bulan_akhir" value="{{ old('bulan_akhir') }}" class="w-full min-w-0 py-[9px] px-2.5 rounded-lg border border-[#e6e1d6] bg-cokroInput text-[13px] text-cokroInk">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="block text-[12px] font-semibold mb-[5px]">Status ketersediaan</label>
-                            <div class="grid grid-cols-2 gap-2.5 mb-0">
-                                <button type="button" class="mode-btn {{ old('status_ketersediaan', 'tutup') === 'buka' ? 'active' : '' }} py-[9px] px-3 rounded-lg border border-[#d5d0c5] bg-cokroCard text-cokroInk text-[13px] font-semibold cursor-pointer" id="btnBukaCheckin">Buka check-in</button>
-                                <button type="button" class="mode-btn {{ old('status_ketersediaan', 'tutup') !== 'buka' ? 'active' : '' }} py-[9px] px-3 rounded-lg border border-[#d5d0c5] bg-cokroCard text-cokroInk text-[13px] font-semibold cursor-pointer" id="btnTutupLibur">Tutup / libur</button>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="alasan_blokir" class="block text-[12px] font-semibold mb-[5px]">Alasan / catatan internal</label>
-                            <textarea name="alasan_blokir" id="alasan_blokir" rows="2" placeholder="Contoh: Pemeliharaan rutin penginapan" required class="w-full min-w-0 py-[9px] px-2.5 rounded-lg border border-[#e6e1d6] bg-cokroInput text-[13px] text-cokroInk">{{ old('alasan_blokir') }}</textarea>
-                        </div>
-
-                        <p class="text-[12px] text-cokroMuted mt-1 mb-3 leading-[1.45]" id="catatanPratinjauForm">
-                            Pratinjau: rentang terpilih akan ditutup. Reservasi lunas tidak dibatalkan otomatis.
-                        </p>
-
-                        <button type="submit" class="w-full py-[11px] px-3.5 border-0 rounded-lg bg-cokroForest text-white text-[13px] font-semibold cursor-pointer">Simpan pengaturan</button>
-                    </form>
-                </section>
-            </div>
-
-            <section class="bg-cokroCard rounded-[14px] p-5 shadow-[0_3px_14px_rgba(31,36,33,0.04)] mb-[18px]">
-                <h2 class="m-0 mb-2.5 text-[16px] font-bold">Aturan aktif</h2>
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse text-[13px]">
-                        <thead>
-                            <tr>
-                                <th class="p-2 border-b border-[#f0ece2] text-left">Periode</th>
-                                <th class="p-2 border-b border-[#f0ece2] text-left">Unit</th>
-                                <th class="p-2 border-b border-[#f0ece2] text-left">Alasan</th>
-                                <th class="p-2 border-b border-[#f0ece2] text-left">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse($aturanAktif as $blokir)
-                                <tr>
-                                    <td class="p-2 border-b border-[#f0ece2]"><strong>{{ $blokir->tanggal_mulai }} s.d. {{ $blokir->tanggal_selesai }}</strong></td>
-                                    <td class="p-2 border-b border-[#f0ece2]">{{ optional($blokir->rumah)->nama_rumah ?? 'Semua unit' }}</td>
-                                    <td class="p-2 border-b border-[#f0ece2]">{{ $blokir->alasan_blokir }}</td>
-                                    <td class="p-2 border-b border-[#f0ece2]">
-                                        <div class="flex gap-1.5 items-center">
-                                            <button
-                                                type="button"
-                                                class="btn-ubah-aturan py-1.5 px-2.5 border border-[#d5d0c5] rounded-[6px] bg-cokroCard text-cokroInk text-[12px] font-semibold cursor-pointer"
-                                                data-id-rumah="{{ $blokir->id_rumah }}"
-                                                data-mulai="{{ $blokir->tanggal_mulai }}"
-                                                data-selesai="{{ $blokir->tanggal_selesai }}"
-                                                data-alasan="{{ $blokir->alasan_blokir }}"
-                                            >Ubah</button>
-                                            <form method="POST" action="{{ route('admin.kalender.blokir.hapus', $blokir->id_blokir) }}" onsubmit="return confirm('Hapus aturan blokir ini?')">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="py-1.5 px-2.5 border-0 rounded-[6px] bg-[#b83232] text-white text-[12px] cursor-pointer">Hapus</button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4" class="p-2 border-b border-[#f0ece2]">Belum ada aturan blokir jadwal aktif.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        </main>
-    </div>
-
-    <script>
-    const modeInput = document.getElementById('modeInput');
-    const statusKetersediaanInput = document.getElementById('statusKetersediaanInput');
-    const tabRentang = document.getElementById('tabRentang');
-    const tabBulan = document.getElementById('tabBulan');
-    const panelRentang = document.getElementById('panelRentang');
-    const panelBulanPenuh = document.getElementById('panelBulanPenuh');
-    const fieldsRentang = document.getElementById('fieldsRentang');
-    const fieldsBulan = document.getElementById('fieldsBulan');
-    const blokirRumahSelect = document.getElementById('blokir_id_rumah');
-    const btnBukaCheckin = document.getElementById('btnBukaCheckin');
-    const btnTutupLibur = document.getElementById('btnTutupLibur');
-    const catatanPratinjauForm = document.getElementById('catatanPratinjauForm');
-    const bulanMulaiInput = document.getElementById('bulan_mulai');
-    const bulanAkhirInput = document.getElementById('bulan_akhir');
-    const btnResetBulan = document.getElementById('btnResetBulan');
-
-    function applyStatusKetersediaan(status) {
-        const val = status === 'buka' ? 'buka' : 'tutup';
-        if (statusKetersediaanInput) {
-            statusKetersediaanInput.value = val;
-        }
-        if (btnBukaCheckin && btnTutupLibur) {
-            btnBukaCheckin.classList.toggle('active', val === 'buka');
-            btnTutupLibur.classList.toggle('active', val === 'tutup');
-        }
-        updateCatatanPratinjau();
-    }
-
-    function applyMode(mode) {
-        modeInput.value = mode;
-        const isBulan = mode === 'bulan_penuh';
-        tabBulan.classList.toggle('active', isBulan);
-        tabRentang.classList.toggle('active', !isBulan);
-        panelBulanPenuh.classList.toggle('hidden', !isBulan);
-        panelRentang.classList.toggle('hidden', isBulan);
-        fieldsBulan.classList.toggle('hidden', !isBulan);
-        fieldsRentang.classList.toggle('hidden', isBulan);
-        updateCatatanPratinjau();
-    }
-
-    function updateCatatanPratinjau() {
-        if (!catatanPratinjauForm) return;
-        const isBulan = modeInput.value === 'bulan_penuh';
-        const isBuka = statusKetersediaanInput && statusKetersediaanInput.value === 'buka';
-        const labelRentang = isBulan
-            ? ((bulanMulaiInput.value && bulanAkhirInput.value)
-                ? `${bulanMulaiInput.value} s.d. ${bulanAkhirInput.value}`
-                : 'bulan terpilih')
-            : ((document.getElementById('tanggal_mulai').value && document.getElementById('tanggal_selesai').value)
-                ? `${document.getElementById('tanggal_mulai').value} s.d. ${document.getElementById('tanggal_selesai').value}`
-                : 'rentang terpilih');
-
-        catatanPratinjauForm.textContent = isBuka
-            ? `Pratinjau: ${labelRentang} akan dibuka kembali (blokir jadwal dihapus/dipotong).`
-            : `Pratinjau: ${labelRentang} akan ditutup. Reservasi lunas tidak dibatalkan otomatis.`;
-    }
-
-    function highlightRentangPreview() {
-        const start = document.getElementById('tanggal_mulai').value;
-        const end = document.getElementById('tanggal_selesai').value;
-        const isBuka = statusKetersediaanInput && statusKetersediaanInput.value === 'buka';
-        document.querySelectorAll('#panelRentang .day').forEach(el => {
-            el.classList.remove('st-pratinjau');
-            const t = el.dataset.tgl;
-            if (!isBuka && start && end && t >= start && t <= end) {
-                el.classList.add('st-pratinjau');
-            }
-        });
-        updateCatatanPratinjau();
-    }
-
-    function highlightBulanPreview() {
-        const bStart = bulanMulaiInput.value;
-        const bEnd = bulanAkhirInput.value;
-        document.querySelectorAll('#monthsGrid .month-box').forEach(box => {
-            const ym = box.dataset.ym;
-            box.classList.toggle('active-range', Boolean(bStart && bEnd && ym >= bStart && ym <= bEnd));
-        });
-        updateCatatanPratinjau();
-    }
-
-    document.querySelectorAll('#monthsGrid .month-box').forEach(box => {
-        box.addEventListener('click', () => {
-            const ym = box.dataset.ym;
-            if (!bulanMulaiInput.value || (bulanMulaiInput.value && bulanAkhirInput.value)) {
-                bulanMulaiInput.value = ym;
-                bulanAkhirInput.value = ym;
-            } else if (ym < bulanMulaiInput.value) {
-                bulanAkhirInput.value = bulanMulaiInput.value;
-                bulanMulaiInput.value = ym;
-            } else {
-                bulanAkhirInput.value = ym;
-            }
-            highlightBulanPreview();
         });
     });
 
-    if (btnResetBulan) {
-        btnResetBulan.addEventListener('click', () => {
-            bulanMulaiInput.value = '';
-            bulanAkhirInput.value = '';
-            highlightBulanPreview();
+    if (tanggalMulai && tanggalSelesai) {
+        tanggalMulai.addEventListener('change', function () {
+            tanggalSelesai.min = this.value || "{{ $todayDate }}";
+            if (tanggalSelesai.value && tanggalSelesai.value < this.value) {
+                tanggalSelesai.value = this.value;
+            }
         });
     }
-
-    if (btnBukaCheckin && btnTutupLibur) {
-        btnBukaCheckin.addEventListener('click', () => {
-            applyStatusKetersediaan('buka');
-            highlightRentangPreview();
-        });
-        btnTutupLibur.addEventListener('click', () => {
-            applyStatusKetersediaan('tutup');
-            highlightRentangPreview();
-        });
-    }
-
-    document.querySelectorAll('.btn-ubah-aturan').forEach(btn => {
-        btn.addEventListener('click', () => {
-            applyMode('rentang_tanggal');
-            applyStatusKetersediaan('tutup');
-            if (blokirRumahSelect && btn.dataset.idRumah) {
-                blokirRumahSelect.value = btn.dataset.idRumah;
-            }
-            document.getElementById('tanggal_mulai').value = btn.dataset.mulai || '';
-            document.getElementById('tanggal_selesai').value = btn.dataset.selesai || '';
-            document.getElementById('alasan_blokir').value = btn.dataset.alasan || '';
-            highlightRentangPreview();
-            document.getElementById('formBlokirAdmin').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
-    });
-
-    if (blokirRumahSelect) {
-        blokirRumahSelect.addEventListener('change', () => {
-            const url = new URL(window.location.href);
-            if (blokirRumahSelect.value) {
-                url.searchParams.set('id_rumah', blokirRumahSelect.value);
-            } else {
-                url.searchParams.delete('id_rumah');
-            }
-            if (modeInput && modeInput.value) {
-                url.searchParams.set('mode', modeInput.value);
-            }
-            window.location.href = url.toString();
-        });
-    }
-
-    tabRentang.addEventListener('click', () => applyMode('rentang_tanggal'));
-    tabBulan.addEventListener('click', () => applyMode('bulan_penuh'));
-    document.getElementById('tanggal_mulai').addEventListener('change', highlightRentangPreview);
-    document.getElementById('tanggal_selesai').addEventListener('change', highlightRentangPreview);
-    bulanMulaiInput.addEventListener('change', highlightBulanPreview);
-    bulanAkhirInput.addEventListener('change', highlightBulanPreview);
-
-    applyMode(modeInput.value || 'rentang_tanggal');
-    applyStatusKetersediaan(statusKetersediaanInput ? statusKetersediaanInput.value : 'tutup');
-    highlightRentangPreview();
-    highlightBulanPreview();
-    </script>
-</body>
-</html>
+});
+</script>
+@endpush
