@@ -16,20 +16,6 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
-<<<<<<< HEAD
-
-        'admin' => [
-            'driver' => 'session',
-            'provider' => 'admins',
-        ],
-
-        'penyewa' => [
-            'driver' => 'session',
-            'provider' => 'penyewas',
-        ],
-    ],
-=======
->>>>>>> main
 
         'admin' => [
             'driver' => 'session',
@@ -50,19 +36,8 @@ return [
 
         'admins' => [
             'driver' => 'eloquent',
-<<<<<<< HEAD
-            'model' => App\Models\Admin::class,
-        ],
-
-        'penyewas' => [
-            'driver' => 'eloquent',
-            'model' => App\Models\Penyewa::class,
-        ],
-    ],
-=======
             'model' => Admin::class,
         ],
->>>>>>> main
 
         'penyewas' => [
             'driver' => 'eloquent',
