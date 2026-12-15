@@ -118,11 +118,11 @@ class AdminPortalTest extends TestCase
         $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
     }
 
-    public function test_admin_login_uses_a_static_stylesheet_without_a_vite_manifest(): void
+    public function test_admin_login_no_longer_uses_the_old_public_admin_stylesheet(): void
     {
         $this->get(route('admin.login'))
             ->assertOk()
-            ->assertSee('/css/admin.css')
+            ->assertDontSee('/css/admin.css')
             ->assertDontSee('/build/manifest.json');
     }
 
@@ -248,7 +248,28 @@ class AdminPortalTest extends TestCase
             ->assertSee('Pratinjau tutup')
             ->assertSee('Status ketersediaan')
             ->assertSee('Buka check-in')
-            ->assertSee('Tutup / libur');
+            ->assertSee('Tutup / libur')
+            ->assertSee('Semua unit')
+            ->assertDontSee('Ndalem Cokro Unit');
+    }
+
+    public function test_calendar_rejects_selection_of_one_house(): void
+    {
+        $admin = $this->createAdmin();
+        $house = $this->createHouse($admin);
+
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.kalender.store'), [
+                'mode' => 'range',
+                'status' => 'close',
+                'id_rumah' => (string) $house->id_rumah,
+                'tanggal_mulai' => today()->addDays(3)->toDateString(),
+                'tanggal_selesai' => today()->addDays(4)->toDateString(),
+                'alasan_blokir' => 'Tidak boleh per unit',
+            ])
+            ->assertSessionHasErrors('id_rumah');
+
+        $this->assertDatabaseCount('blokir_jadwal', 0);
     }
 
     public function test_open_check_in_removes_matching_blocked_schedules(): void
@@ -269,12 +290,55 @@ class AdminPortalTest extends TestCase
             ->post(route('admin.kalender.store'), [
                 'mode' => 'range',
                 'status' => 'open',
-                'id_rumah' => (string) $house->id_rumah,
+                'id_rumah' => 'all',
                 'tanggal_mulai' => $start->toDateString(),
                 'tanggal_selesai' => $start->addDay()->toDateString(),
             ])
             ->assertRedirect()
             ->assertSessionHas('success', 'Check-in berhasil dibuka untuk rentang yang dipilih.');
+
+        $this->assertDatabaseCount('blokir_jadwal', 0);
+    }
+
+    public function test_close_schedule_uses_default_reason_when_reason_is_empty(): void
+    {
+        $admin = $this->createAdmin();
+        $this->createHouse($admin);
+
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.kalender.store'), [
+                'mode' => 'range',
+                'status' => 'close',
+                'id_rumah' => 'all',
+                'tanggal_mulai' => today()->addDays(3)->toDateString(),
+                'tanggal_selesai' => today()->addDays(4)->toDateString(),
+                'alasan_blokir' => '',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('blokir_jadwal', [
+            'id_admin' => $admin->id_admin,
+            'alasan_blokir' => 'Libur operasional',
+        ]);
+    }
+
+    public function test_past_month_cannot_be_used_to_close_schedule(): void
+    {
+        $admin = $this->createAdmin();
+        $this->createHouse($admin);
+        $pastMonth = today()->subMonth()->format('Y-m');
+
+        $this->from(route('admin.kalender.index'))
+            ->actingAs($admin, 'admin')
+            ->post(route('admin.kalender.store'), [
+                'mode' => 'month',
+                'status' => 'close',
+                'id_rumah' => 'all',
+                'bulan_mulai' => $pastMonth,
+                'bulan_selesai' => $pastMonth,
+                'alasan_blokir' => 'Libur lama',
+            ])
+            ->assertSessionHasErrors('bulan_mulai');
 
         $this->assertDatabaseCount('blokir_jadwal', 0);
     }
@@ -309,7 +373,7 @@ class AdminPortalTest extends TestCase
             ->post(route('admin.kalender.store'), [
                 'mode' => 'range',
                 'status' => 'close',
-                'id_rumah' => (string) $house->id_rumah,
+                'id_rumah' => 'all',
                 'tanggal_mulai' => $checkIn->toDateString(),
                 'tanggal_selesai' => $checkIn->toDateString(),
                 'alasan_blokir' => 'Penutupan operasional',
@@ -356,7 +420,7 @@ class AdminPortalTest extends TestCase
             ->post(route('admin.kalender.store'), [
                 'mode' => 'range',
                 'status' => 'close',
-                'id_rumah' => (string) $house->id_rumah,
+                'id_rumah' => 'all',
                 'tanggal_mulai' => $checkIn->toDateString(),
                 'tanggal_selesai' => $checkIn->toDateString(),
                 'alasan_blokir' => 'Perawatan setelah transaksi kedaluwarsa',

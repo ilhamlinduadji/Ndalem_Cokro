@@ -70,7 +70,7 @@ class PemesananController extends Controller
             default => 'Sedang menginap',
         };
         $hasUnsettledPayment = $reservasi->pembayaran->contains(
-            fn ($payment): bool => in_array($payment->status_bayar, ['pending', 'settlement'], true)
+            fn ($payment): bool => \in_array($payment->status_bayar, ['pending', 'settlement'], true)
         );
 
         return view('admin.pemesanan.show', [

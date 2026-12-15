@@ -14,5 +14,13 @@ trim_trailing_whitespace = false
 [*.{yml,yaml}]
 indent_size = 2
 
+[*.blade.php]
+php_diagnostic_php7102 = false
+
+[vendor/**/*.php]
+php_diagnostic_php0401 = false
+php_diagnostic_php0406 = false
+php_diagnostic_php6617 = false
+
 [{compose,docker-compose}.{yml,yaml}]
 indent_size = 4

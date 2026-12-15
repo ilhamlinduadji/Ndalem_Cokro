@@ -6,4 +6,11 @@
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --color-admin-green: #2e3e37;
+    --color-admin-green-dark: #26342f;
+    --color-admin-gold: #b79a5b;
+    --color-admin-cream: #f4f2e9;
+    --color-admin-muted: #748078;
+    --color-admin-line: #e7e8e2;
+    --color-admin-today: #f3ead1;
 }

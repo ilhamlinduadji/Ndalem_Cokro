@@ -102,15 +102,16 @@ class KalenderController extends Controller
         $base = $request->validate([
             'mode' => ['required', Rule::in(['range', 'month'])],
             'status' => ['required', Rule::in(['open', 'close'])],
-            'id_rumah' => ['required', 'string', 'max:20'],
-            'alasan_blokir' => ['nullable', 'required_if:status,close', 'string', 'max:1000'],
+            'id_rumah' => ['required', 'string', Rule::in(['all'])],
+            'alasan_blokir' => ['nullable', 'string', 'max:1000'],
         ]);
+        $base['alasan_blokir'] = trim((string) ($base['alasan_blokir'] ?? ''));
+        if ($base['alasan_blokir'] === '') {
+            $base['alasan_blokir'] = $base['status'] === 'open'
+                ? 'Buka check-in'
+                : 'Libur operasional';
+        }
         $activeHouseIds = Rumah::query()->where('status_aktif', true)->pluck('id_rumah');
-        $allowedHouseIds = $activeHouseIds->map(fn ($id): string => (string) $id)->all();
-
-        $request->validate([
-            'id_rumah' => [Rule::in(array_merge(['all'], $allowedHouseIds))],
-        ]);
 
         if ($base['mode'] === 'range') {
             $range = $request->validate([
@@ -127,8 +128,15 @@ class KalenderController extends Controller
             $start = CarbonImmutable::createFromFormat('!Y-m', $range['bulan_mulai'])->startOfMonth();
             $end = CarbonImmutable::createFromFormat('!Y-m', $range['bulan_selesai'])->endOfMonth();
 
-            if ($start->isBefore(today())) {
-                $start = CarbonImmutable::today();
+            if ($start->startOfMonth()->isBefore(today()->startOfMonth())) {
+                throw ValidationException::withMessages([
+                    'bulan_mulai' => 'Bulan mulai tidak boleh berada sebelum bulan ini.',
+                ]);
+            }
+            if ($end->isBefore($start)) {
+                throw ValidationException::withMessages([
+                    'bulan_selesai' => 'Bulan akhir tidak boleh berada sebelum bulan mulai.',
+                ]);
             }
         }
 
