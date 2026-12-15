@@ -20,9 +20,7 @@
                 {{-- Brand Kiri --}}
                 <a href="{{ url('/') }}" class="flex flex-col leading-tight shrink-0">
                     <span class="text-lg font-bold tracking-tight text-[#24342B]">Ndalem Cokro</span>
-                    @unless(View::hasSection('minimal_navbar'))
-                        <span class="text-[9px] font-semibold tracking-wider text-[#9A9E96] uppercase">GUEST HOUSE BANYURADEN</span>
-                    @endunless
+                    <span class="text-[9px] font-semibold tracking-wider text-[#9A9E96] uppercase">GUEST HOUSE BANYURADEN</span>
                 </a>
 
                 {{-- Menu Tengah (Hanya muncul di mode Homepage / bukan minimal_navbar) --}}

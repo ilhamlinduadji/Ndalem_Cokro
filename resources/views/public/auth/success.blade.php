@@ -21,12 +21,8 @@
 
         <div class="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
             <a href="{{ route('reservasi.index') }}"
-               class="w-full sm:w-auto inline-flex items-center justify-center rounded-lg bg-[#26382E] hover:bg-[#1D2C24] text-white text-sm font-semibold py-3 px-6 transition">
+               class="mt-5 w-full inline-flex items-center justify-center gap-3 rounded-lg bg-[#26382E] hover:bg-[#1D2C24] text-white text-sm font-semibold py-3.5 px-5 transition">
                 Lanjut ke Reservasi
-            </a>
-            <a href="{{ url('/') }}"
-               class="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-[#24342B] hover:bg-[#F5F1E6] text-[#24342B] text-sm font-medium py-3 px-5 transition">
-                Kembali ke Beranda
             </a>
         </div>
     </div>

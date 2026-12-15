@@ -61,4 +61,3 @@ if (app()->environment('local')) {
         return redirect()->route('admin.reservasi.index');
     });
 }
-// === ROUTE FARUQ ===
