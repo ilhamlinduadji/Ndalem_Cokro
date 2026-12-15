@@ -28,8 +28,8 @@
                     <span class="font-semibold text-[#24342B]">{{ $log->pembayaran->reservasi->kode_booking ?? '-' }}</span>
                 </div>
                 <div class="flex justify-between gap-3">
-                    <span class="text-[#6B7268]">Nama Tamu</span>
-                    <span class="font-semibold text-[#24342B]">{{ $log->pembayaran->reservasi->penyewa->nama ?? '-' }}</span>
+                    <span class="text-[#6B7268] shrink-0 ">Nama Tamu</span>
+                    <span class="font-semibold text-[#24342B] text-right">{{ $log->pembayaran->reservasi->penyewa->nama ?? '-' }}</span>
                 </div>
                 <div class="flex justify-between gap-3">
                     <span class="text-[#6B7268]">Transaction ID</span>
