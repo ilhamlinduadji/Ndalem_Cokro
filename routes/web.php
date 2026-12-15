@@ -16,3 +16,38 @@ Route::get('/', function () {
 
 
 // === ROUTE FARUQ ===
+
+// === ROUTE FARUQ (ADMIN KELOLA PEMESANAN & LOG MIDTRANS) ===
+Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'throttle:60,1'])->group(function () {
+    Route::get('/reservasi', [PemesananController::class, 'index'])->name('reservasi.index');
+    Route::patch('/reservasi/{id_reservasi}/status', [PemesananController::class, 'updateStatus'])->name('reservasi.update-status');
+    Route::get('/reservasi/export', [PemesananController::class, 'export'])->name('reservasi.export');
+
+    Route::get('/log-midtrans', [PemesananController::class, 'logMidtrans'])->name('log-midtrans.index');
+    Route::post('/log-midtrans/sinkron', [PemesananController::class, 'sinkronMidtrans'])->name('log-midtrans.sinkron');
+});
+
+Route::middleware('throttle:30,1')->group(function () {
+    Route::get('/pembayaran/{kode_booking}', [PembayaranController::class, 'show'])->name('pembayaran.show');
+    Route::get('/pembayaran/{kode_booking}/sukses', [PembayaranController::class, 'sukses'])->name('pembayaran.sukses');
+});
+
+Route::middleware('throttle:10,1')->group(function () {
+    Route::get('/pembayaran/{kode_booking}/cek-status', [PembayaranController::class, 'cekStatus'])->name('pembayaran.cek-status');
+    Route::post('/pembayaran/{kode_booking}/retry', [PembayaranController::class, 'retry'])->name('pembayaran.retry');
+});
+
+// Webhook dari server Midtrans (tanpa CSRF & throttle lebih longgar)
+Route::post('/midtrans/webhook', [MidtransWebhookController::class, 'handle'])
+    ->middleware('throttle:60,1')
+    ->name('midtrans.webhook');
+
+// HAPUS SETELAH ILHAM MERGE LOGIN ADMIN (Hanya aktif di APP_ENV=local)
+if (app()->environment('local')) {
+    Route::get('/dev/login-admin', function () {
+        $admin = \App\Models\Admin::firstOrFail();
+        auth('admin')->login($admin);
+        request()->session()->regenerate();
+        return redirect()->route('admin.reservasi.index');
+    });
+}
