@@ -21,4 +21,28 @@ class Reservasi extends Model
     public function diskon()     { return $this->belongsTo(Diskon::class, 'id_diskon', 'id_diskon'); }
     public function admin()      { return $this->belongsTo(Admin::class, 'id_admin', 'id_admin'); }
     public function pembayaran() { return $this->hasMany(Pembayaran::class, 'id_reservasi', 'id_reservasi'); }
+
+    /**
+     * Scope: reservasi yang masih "menahan" ketersediaan tanggal.
+     * Lunas selalu menahan. Pending hanya menahan jika pembayaran masih aktif (belum expire).
+     */
+    public function scopeHoldingAvailability(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->where(function ($q) {
+            $q->where('status_reservasi', 'Lunas')
+              ->orWhere(function ($q2) {
+                  $q2->where('status_reservasi', 'Pending')
+                     ->where(function ($q3) {
+                         $q3->whereDoesntHave('pembayaran')
+                            ->orWhereHas('pembayaran', function ($q4) {
+                                $q4->where('status_bayar', 'settlement')
+                                   ->orWhere(function ($q5) {
+                                       $q5->where('status_bayar', 'pending')
+                                          ->where('expired_at', '>', now());
+                                   });
+                            });
+                     });
+              });
+        });
+    }
 }
