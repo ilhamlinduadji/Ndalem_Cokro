@@ -80,21 +80,22 @@ Route::get('/auth/google/callback', [PenyewaAuthController::class, 'handleGoogle
 Route::get('/login/berhasil', [PenyewaAuthController::class, 'loginSuccess'])->name('penyewa.login.success');
 Route::post('/logout-penyewa', [PenyewaAuthController::class, 'logout'])->name('penyewa.logout');
 
-// Reservasi publik — tanpa prefix 'admin.' agar tidak bentrok dengan admin.reservasi.*
-Route::get('/reservasi', [ReservasiController::class, 'index'])->name('reservasi.index');
-Route::get('/reservasi/kalender-data', [ReservasiController::class, 'kalenderData'])->name('reservasi.kalender-data');
-Route::post('/reservasi/cek-diskon', [ReservasiController::class, 'cekDiskon'])->middleware('throttle:20,1')->name('reservasi.cek-diskon');
-Route::post('/reservasi', [ReservasiController::class, 'store'])->middleware('throttle:15,1')->name('reservasi.store');
+// Reservasi & Pembayaran — wajib login Google (guard: penyewa)
+Route::middleware('auth:penyewa')->group(function () {
+    Route::get('/reservasi', [ReservasiController::class, 'index'])->name('reservasi.index');
+    Route::get('/reservasi/kalender-data', [ReservasiController::class, 'kalenderData'])->name('reservasi.kalender-data');
+    Route::post('/reservasi/cek-diskon', [ReservasiController::class, 'cekDiskon'])->middleware('throttle:20,1')->name('reservasi.cek-diskon');
+    Route::post('/reservasi', [ReservasiController::class, 'store'])->middleware('throttle:15,1')->name('reservasi.store');
 
-// Pembayaran publik
-Route::middleware('throttle:30,1')->group(function () {
-    Route::get('/pembayaran/{kode_booking}', [PembayaranController::class, 'show'])->name('pembayaran.show');
-    Route::get('/pembayaran/{kode_booking}/sukses', [PembayaranController::class, 'sukses'])->name('pembayaran.sukses');
-});
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::get('/pembayaran/{kode_booking}', [PembayaranController::class, 'show'])->name('pembayaran.show');
+        Route::get('/pembayaran/{kode_booking}/sukses', [PembayaranController::class, 'sukses'])->name('pembayaran.sukses');
+    });
 
-Route::middleware('throttle:10,1')->group(function () {
-    Route::get('/pembayaran/{kode_booking}/cek-status', [PembayaranController::class, 'cekStatus'])->name('pembayaran.cek-status');
-    Route::post('/pembayaran/{kode_booking}/retry', [PembayaranController::class, 'retry'])->name('pembayaran.retry');
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::get('/pembayaran/{kode_booking}/cek-status', [PembayaranController::class, 'cekStatus'])->name('pembayaran.cek-status');
+        Route::post('/pembayaran/{kode_booking}/retry', [PembayaranController::class, 'retry'])->name('pembayaran.retry');
+    });
 });
 
 // ============================================================

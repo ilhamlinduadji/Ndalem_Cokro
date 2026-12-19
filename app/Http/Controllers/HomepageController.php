@@ -8,9 +8,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class HomepageController extends Controller
 {
+    private const WHATSAPP_NUMBER = '6281933625044';
+    private const WHATSAPP_DISPLAY = '+62 819-3362-5044';
+    private const CONTACT_EMAIL = 'ndalemcokro.jogja@gmail.com';
+
     public function index(): View
     {
         $heroInformation = InformasiWeb::query()
@@ -101,7 +106,7 @@ class HomepageController extends Controller
                 ?? 'Cokrowijayan, Banyuraden, Gamping, Sleman, Daerah Istimewa Yogyakarta.',
             'houses' => $houses,
             'galleryPhotos' => $galleryPhotos,
-            'whatsappUrl' => 'https://wa.me/6281234567890',
+            'whatsappUrl' => 'https://wa.me/' . self::WHATSAPP_NUMBER . '?text=' . rawurlencode('Halo Ndalem Cokro, saya ingin bertanya mengenai ketersediaan dan reservasi guest house.'),
         ]);
     }
 
@@ -212,30 +217,180 @@ class HomepageController extends Controller
         ]);
     }
 
-    public function rumahFasilitas(): View
+    public function rumahFasilitas(Request $request): View
     {
-        return view('public.halaman-sementara', [
-            'pageTitle' => 'Rumah & Fasilitas',
-            'eyebrow' => 'KATALOG HUNIAN',
-            'description' => 'Halaman katalog lengkap seluruh unit rumah, galeri foto, dan rincian fasilitas Ndalem Cokro sedang disiapkan.',
+        $validated = $request->validate([
+            'q'    => ['nullable', 'string', 'max:60'],
+            'urut' => ['nullable', 'in:nama,termurah,termahal,kapasitas'],
+        ]);
+
+        $keyword = trim((string) ($validated['q'] ?? ''));
+        $urut    = $validated['urut'] ?? 'nama';
+
+        $query = Rumah::query()
+            ->with([
+                'fasilitas' => fn ($q) => $q->orderBy('nama_fasilitas'),
+                'fotoRumah' => fn ($q) => $q->orderBy('id_foto'),
+            ])
+            ->where('status_aktif', true);
+
+        if ($keyword !== '') {
+            $query->where(function ($sub) use ($keyword) {
+                $sub->where('nama_rumah', 'like', "%{$keyword}%")
+                    ->orWhere('deskripsi', 'like', "%{$keyword}%")
+                    ->orWhereHas('fasilitas', fn ($f) => $f->where('nama_fasilitas', 'like', "%{$keyword}%"));
+            });
+        }
+
+        match ($urut) {
+            'termurah'  => $query->orderBy('harga_per_malam'),
+            'termahal'  => $query->orderByDesc('harga_per_malam'),
+            'kapasitas' => $query->orderByDesc('kapasitas_tamu'),
+            default     => $query->orderBy('nama_rumah'),
+        };
+
+        $houses = $query->get();
+
+        $defaultHouseImages = [
+            'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=85',
+            'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1000&q=85',
+            'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1000&q=85',
+        ];
+
+        foreach ($houses as $index => $rumah) {
+            $fallback = $defaultHouseImages[$index % count($defaultHouseImages)];
+            $photos = [];
+
+            if ($rumah->foto_utama) {
+                $photos[] = [
+                    'url'        => $this->resolveImage($rumah->foto_utama, $fallback),
+                    'keterangan' => 'Foto Utama — ' . $rumah->nama_rumah,
+                ];
+            }
+
+            foreach ($rumah->fotoRumah as $foto) {
+                $photos[] = [
+                    'url'        => $this->resolveImage($foto->url_foto, $fallback),
+                    'keterangan' => $foto->keterangan ?: $rumah->nama_rumah,
+                ];
+            }
+
+            if (empty($photos)) {
+                $photos[] = [
+                    'url'        => $fallback,
+                    'keterangan' => $rumah->nama_rumah,
+                ];
+            }
+
+            $rumah->gallery_items = $photos;
+        }
+
+        return view('public.rumah-fasilitas', [
+            'houses'  => $houses,
+            'keyword' => $keyword,
+            'urut'    => $urut,
         ]);
     }
 
     public function faq(): View
     {
-        return view('public.halaman-sementara', [
-            'pageTitle' => 'Pertanyaan Umum (FAQ)',
-            'eyebrow' => 'PUSAT BANTUAN',
-            'description' => 'Daftar pertanyaan yang sering diajukan seputar pemesanan, pembayaran Midtrans, waktu check-in/check-out, dan kebijakan menginap sedang disiapkan.',
+        $faqGroups = [
+            [
+                'kategori' => 'Pemesanan & Ketersediaan',
+                'items' => [
+                    [
+                        'q' => 'Bagaimana cara mengecek ketersediaan tanggal dan memesan di Ndalem Cokro?',
+                        'a' => 'Klik menu "Pesan Sekarang" atau tombol "Cek Ketersediaan", pilih unit rumah yang diinginkan, lalu lihat tanggal yang tersedia secara real-time pada kalender. Tanggal yang sudah terisi reservasi lunas atau diblokir pengelola akan otomatis terkunci sehingga tidak mungkin terjadi jadwal bentrok.',
+                    ],
+                    [
+                        'q' => 'Apakah saya wajib login akun Google sebelum melakukan reservasi?',
+                        'a' => 'Ya, untuk melanjutkan pengisian formulir pemesanan dan pembayaran online, calon penyewa diminta login menggunakan akun Google agar data identitas tamu terverifikasi dengan aman serta memudahkan penerapan kode promo jika tersedia.',
+                    ],
+                    [
+                        'q' => 'Apakah harga yang tertera untuk sewa satu rumah utuh atau per kamar?',
+                        'a' => 'Seluruh unit di Ndalem Cokro disewakan secara rumah utuh (private guest house), sehingga rombongan atau keluarga Anda mendapatkan privasi penuh atas ruang keluarga, kamar tidur, dapur, dan area parkir.',
+                    ],
+                    [
+                        'q' => 'Bagaimana jika jumlah tamu melebihi kapasitas dasar rumah?',
+                        'a' => 'Tamu tambahan tetap dapat diakomodasi hingga batas kapasitas maksimal unit dengan biaya extra person (Rp 50.000/orang/malam, sudah termasuk extra bed). Silakan konfirmasikan jumlah tamu sejak awal melalui WhatsApp pengelola.',
+                    ],
+                ],
+            ],
+            [
+                'kategori' => 'Pembayaran & Promo (Midtrans)',
+                'items' => [
+                    [
+                        'q' => 'Metode pembayaran apa saja yang didukung?',
+                        'a' => 'Pembayaran diproses otomatis dan aman melalui Midtrans, mendukung QRIS, Virtual Account bank (BCA, Mandiri, BNI, BRI, Permata), serta e-wallet populer. Status reservasi langsung berubah menjadi Lunas begitu pembayaran terkonfirmasi.',
+                    ],
+                    [
+                        'q' => 'Berapa batas waktu pembayaran setelah saya membuat pesanan?',
+                        'a' => 'Setelah tagihan diterbitkan, silakan selesaikan pembayaran sebelum batas waktu kedaluwarsa yang tertera di halaman pembayaran. Jika melewati batas waktu, transaksi akan otomatis kedaluwarsa dan Anda dapat membuat ulang sesi pembayaran.',
+                    ],
+                    [
+                        'q' => 'Apakah tarif berlaku sama saat akhir pekan dan musim libur?',
+                        'a' => 'Tarif dapat menyesuaikan pada akhir pekan (weekend), long weekend, libur sekolah, Idul Fitri, Natal, maupun Tahun Baru. Total biaya final selalu ditampilkan secara transparan sebelum Anda melanjutkan pembayaran.',
+                    ],
+                ],
+            ],
+            [
+                'kategori' => 'Check-in, Fasilitas & Peraturan Rumah',
+                'items' => [
+                    [
+                        'q' => 'Pukul berapa waktu check-in dan check-out di Ndalem Cokro?',
+                        'a' => 'Waktu check-in dimulai pukul 14:00 WIB dan check-out maksimal pukul 11:00 WIB. Jika berencana datang lebih awal atau malam hari, silakan kabari pengelola melalui WhatsApp agar serah terima kunci berjalan lancar.',
+                    ],
+                    [
+                        'q' => 'Apakah tersedia area parkir untuk rombongan yang membawa beberapa mobil?',
+                        'a' => 'Ya, halaman depan Ndalem Cokro cukup luas dan asri, mampu menampung parkir hingga 4 unit mobil sekaligus dengan akses jalan yang mudah dari arah Jl. Godean maupun Jl. Titi Bumi.',
+                    ],
+                    [
+                        'q' => 'Apa saja peraturan utama yang wajib dipatuhi tamu?',
+                        'a' => 'Tamu wajib menginformasikan identitas yang menginap saat reservasi, menjaga ketenangan lingkungan warga sekitar, tidak merokok di dalam ruangan rumah, tidak membawa hewan peliharaan, serta dilarang membawa minuman keras, narkoba, atau senjata tajam/api.',
+                    ],
+                ],
+            ],
+            [
+                'kategori' => 'Perubahan Jadwal & Pembatalan',
+                'items' => [
+                    [
+                        'q' => 'Bagaimana jika saya sudah membayar lunas tetapi berhalangan hadir atau ingin membatalkan?',
+                        'a' => 'Silakan segera hubungi pengelola melalui WhatsApp resmi dengan menyertakan Kode Booking Anda. Pengelola akan membantu proses verifikasi pembatalan atau penyesuaian jadwal sesuai ketentuan yang berlaku.',
+                    ],
+                ],
+            ],
+        ];
+
+        return view('public.faq', [
+            'faqGroups' => $faqGroups,
         ]);
     }
 
     public function kontak(): View
     {
-        return view('public.halaman-sementara', [
-            'pageTitle' => 'Kontak & Lokasi',
-            'eyebrow' => 'HUBUNGI KAMI',
-            'description' => 'Informasi lengkap kontak pengelola, jam layanan WhatsApp, dan petunjuk rute menuju Ndalem Cokro Banyuraden sedang disiapkan.',
+        $locationInformation = InformasiWeb::query()
+            ->where('kode_halaman', 'location')
+            ->first();
+
+        $address = $locationInformation?->konten_halaman
+            ?: 'Jl. Cokrowijayan, Banyuraden, Gamping, Sleman, Daerah Istimewa Yogyakarta';
+
+        $mapsQuery = urlencode($address);
+
+        return view('public.kontak', [
+            'waNumber'     => self::WHATSAPP_NUMBER,
+            'waDisplay'    => self::WHATSAPP_DISPLAY,
+            'waUrl'        => 'https://wa.me/' . self::WHATSAPP_NUMBER . '?text=' . rawurlencode('Halo Ndalem Cokro, saya ingin bertanya mengenai reservasi guest house.'),
+            'email'        => self::CONTACT_EMAIL,
+            'mailUrl'      => 'mailto:' . self::CONTACT_EMAIL . '?subject=' . rawurlencode('Pertanyaan Reservasi Guest House Ndalem Cokro'),
+            'address'      => $address,
+            'mapsUrl'      => 'https://www.google.com/maps/search/?api=1&query=' . $mapsQuery,
+            'mapsEmbedUrl' => 'https://maps.google.com/maps?q=' . $mapsQuery . '&t=&z=15&ie=UTF8&iwloc=&output=embed',
+            'ruteLangkah'  => [
+                'Dari Tugu Jogja, arahkan kendaraan ke barat menyusuri Jl. Godean sejauh ± 3 km.',
+                'Belok kiri menuju Jl. Titi Bumi, lalu belok kanan di pertigaan ke Jl. Titi Bumi Barat (melewati Waroeng Klangenan & Omah Kopi Cokrowijayan).',
+                'Belok kanan di Gapura Jl. Cakra 1, lalu tepat sebelum Pos Ronda RT 01 belok kiri — Ndalem Cokro berada di sisi kanan jalan.',
+            ],
         ]);
     }
 

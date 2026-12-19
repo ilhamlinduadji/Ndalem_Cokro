@@ -23,7 +23,7 @@ class PembayaranController extends Controller
             ->where('kode_booking', $kode_booking)
             ->firstOrFail();
 
-        $this->authorizeReservasi($reservasi);
+        $this->authorizeReservasiOwner($reservasi);
 
         if ($reservasi->status_reservasi === 'Lunas') {
             return redirect()->route('pembayaran.sukses', $reservasi->kode_booking);
@@ -67,7 +67,7 @@ class PembayaranController extends Controller
     public function cekStatus(string $kode_booking)
     {
         $reservasi = Reservasi::where('kode_booking', $kode_booking)->firstOrFail();
-        $this->authorizeReservasi($reservasi);
+        $this->authorizeReservasiOwner($reservasi);
 
         if ($reservasi->status_reservasi === 'Lunas') {
             return redirect()->route('pembayaran.sukses', $reservasi->kode_booking);
@@ -113,7 +113,7 @@ class PembayaranController extends Controller
             ->where('kode_booking', $kode_booking)
             ->firstOrFail();
 
-        $this->authorizeReservasi($reservasi);
+        $this->authorizeReservasiOwner($reservasi);
 
         if ($reservasi->status_reservasi === 'Lunas') {
             return redirect()->route('pembayaran.sukses', $reservasi->kode_booking);
@@ -136,8 +136,9 @@ class PembayaranController extends Controller
         foreach ($pendingList as $lama) {
             $cek = $this->sinkronStatusDariMidtrans($lama);
 
-            // Jika ternyata barusan dibayar oleh tamu, langsung arahkan ke sukses (cegah bayar dobel!)
-            if (($cek['transaction_status'] ?? null) === 'settlement') {
+            // Refresh reservasi: tangkap baik status 'settlement' maupun 'capture' yang sudah Lunas
+            $reservasi->refresh();
+            if ($reservasi->status_reservasi === 'Lunas') {
                 return redirect()->route('pembayaran.sukses', $reservasi->kode_booking);
             }
 
@@ -169,7 +170,7 @@ class PembayaranController extends Controller
             ->where('kode_booking', $kode_booking)
             ->firstOrFail();
 
-        $this->authorizeReservasi($reservasi);
+        $this->authorizeReservasiOwner($reservasi);
 
         // Proteksi mutlak: dilarang mengakses halaman sukses jika belum Lunas
         if ($reservasi->status_reservasi !== 'Lunas') {
@@ -404,16 +405,6 @@ class PembayaranController extends Controller
     }
 
     /**
-     * Proteksi Anti-IDOR: Jika penyewa sedang login, pastikan hanya bisa akses booking miliknya sendiri
-     */
-    private function authorizeReservasi(Reservasi $reservasi): void
-    {
-        if (auth('penyewa')->check() && (int) $reservasi->id_penyewa !== (int) auth('penyewa')->id()) {
-            abort(403, 'Anda tidak memiliki izin untuk mengakses data reservasi ini.');
-        }
-    }
-
-    /**
      * HTTP Client standar ke Midtrans dengan timeout & verifikasi SSL ketat di production
      */
     private function midtransHttp(): PendingRequest
@@ -422,5 +413,15 @@ class PembayaranController extends Controller
             ->acceptJson()
             ->timeout(15)
             ->when(!config('midtrans.is_production'), fn ($http) => $http->withoutVerifying());
+    }
+    private function authorizeReservasiOwner(\App\Models\Reservasi $reservasi): void
+    {
+        $penyewaId = auth('penyewa')->id();
+
+        abort_if(
+            !$penyewaId || (int) $reservasi->id_penyewa !== (int) $penyewaId,
+            403,
+            'Anda tidak memiliki akses ke transaksi reservasi ini.'
+        );
     }
 }

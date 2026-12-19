@@ -28,8 +28,8 @@ class ReservasiController extends Controller
         $selectedRumah = $rumahList->firstWhere('id_rumah', (int) $rumahParam)
             ?? $rumahList->first();
 
-        $tahun = (int) $request->query('tahun', now()->year);
-        $bulan = (int) $request->query('bulan', now()->month);
+        $tahun = max(2020, min(2100, (int) $request->query('tahun', now()->year)));
+        $bulan = max(1, min(12, (int) $request->query('bulan', now()->month)));
         $periode = Carbon::createFromDate($tahun, $bulan, 1);
 
         $kalender = $selectedRumah
@@ -127,20 +127,23 @@ class ReservasiController extends Controller
 
     public function store(Request $request)
     {
+        /** @var \App\Models\Penyewa|null $penyewaAuth */
+        $penyewaAuth = Auth::guard('penyewa')->user();
+        abort_if(!$penyewaAuth, 401, 'Silakan login dengan akun Google terlebih dahulu.');
+
         $rumahDipilih = Rumah::find($request->input('id_rumah'));
         $maxTamu = $rumahDipilih ? max(1, (int) $rumahDipilih->kapasitas_tamu) : 50;
 
         $validated = $request->validate([
-            'id_rumah' => ['required', 'integer', 'exists:rumah,id_rumah'],
-            'nama' => ['required', 'string', 'max:50', 'regex:/^[a-zA-Z\s]+$/'],
-            'no_hp' => ['required', 'string', 'regex:/^(08|62)[0-9]{8,11}$/'],
-            'email' => ['required', 'email', 'max:100'],
-            'tanggal_ci' => ['required', 'date', 'after_or_equal:today'],
-            'tanggal_co' => ['required', 'date', 'after:tanggal_ci'],
+            'id_rumah'    => ['required', 'integer', 'exists:rumah,id_rumah'],
+            'nama'        => ['required', 'string', 'max:50', "regex:/^[\pL\s.'-]+$/u"],
+            'no_hp'       => ['required', 'string', 'regex:/^(08|62)[0-9]{8,11}$/'],
+            'tanggal_ci'  => ['required', 'date', 'after_or_equal:today'],
+            'tanggal_co'  => ['required', 'date', 'after:tanggal_ci'],
             'jumlah_tamu' => ['required', 'integer', 'min:1', 'max:' . $maxTamu],
             'kode_diskon' => ['nullable', 'string', 'max:50'],
         ], [
-            'nama.regex' => 'Nama lengkap hanya boleh berisi huruf dan spasi.',
+            'nama.regex'  => 'Nama lengkap hanya boleh berisi huruf, spasi, titik, tanda petik, atau strip.',
             'no_hp.regex' => 'Nomor WhatsApp harus diawali 08 atau 62 dan terdiri dari 10–13 digit.',
         ]);
 
@@ -150,7 +153,7 @@ class ReservasiController extends Controller
         $ciStr = $ciDate->toDateString();
         $coStr = $coDate->toDateString();
 
-        $reservasi = DB::transaction(function () use ($validated, $ciStr, $coStr, $malam) {
+        $reservasi = DB::transaction(function () use ($validated, $penyewaAuth, $ciStr, $coStr, $malam) {
             $rumah = Rumah::query()
                 ->where('id_rumah', (int) $validated['id_rumah'])
                 ->where('status_aktif', 1)
@@ -169,34 +172,11 @@ class ReservasiController extends Controller
                 ]);
             }
 
-            $penyewaAuth = Auth::guard('penyewa')->user();
-            $emailBersih = strtolower(trim($validated['email']));
-            $namaBersih = trim($validated['nama']);
-            $hpBersih = trim($validated['no_hp']);
-
-            if ($penyewaAuth) {
-                $penyewaAuth->update([
-                    'nama' => $namaBersih,
-                    'email' => $emailBersih,
-                    'no_hp' => $hpBersih,
-                ]);
-                $penyewa = $penyewaAuth;
-            } else {
-                $penyewa = Penyewa::where('email', $emailBersih)->first();
-                if ($penyewa) {
-                    $penyewa->update([
-                        'nama' => $namaBersih,
-                        'no_hp' => $hpBersih,
-                    ]);
-                } else {
-                    $penyewa = Penyewa::create([
-                        'nama' => $namaBersih,
-                        'email' => $emailBersih,
-                        'no_hp' => $hpBersih,
-                        'google_id' => 'guest-' . Str::uuid()->toString(),
-                    ]);
-                }
-            }
+            // Hanya perbarui nama & no_hp — email akun Google tetap dijaga utuh
+            $penyewaAuth->update([
+                'nama'  => trim($validated['nama']),
+                'no_hp' => trim($validated['no_hp']),
+            ]);
 
             $hargaPerMalam = (float) $rumah->harga_per_malam;
             $subtotal = $hargaPerMalam * $malam;
@@ -217,42 +197,38 @@ class ReservasiController extends Controller
             $kodeBooking = $this->generateKodeBooking();
 
             return Reservasi::create([
-                'id_penyewa' => (int) $penyewa->id_penyewa,
-                'id_rumah' => (int) $rumah->id_rumah,
-                'id_diskon' => $diskon ? (int) $diskon->id_diskon : null,
-                'id_admin' => null,
-                'kode_booking' => $kodeBooking,
-                'tanggal_ci' => $ciStr,
-                'tanggal_co' => $coStr,
-                'jumlah_tamu' => (int) $validated['jumlah_tamu'],
+                'id_penyewa'               => (int) $penyewaAuth->id_penyewa,
+                'id_rumah'                 => (int) $rumah->id_rumah,
+                'id_diskon'                => $diskon ? (int) $diskon->id_diskon : null,
+                'id_admin'                 => null,
+                'kode_booking'             => $kodeBooking,
+                'tanggal_ci'               => $ciStr,
+                'tanggal_co'               => $coStr,
+                'jumlah_tamu'              => (int) $validated['jumlah_tamu'],
                 'harga_per_malam_snapshot' => $hargaPerMalam,
-                'nominal_diskon_snapshot' => $nominalDiskon,
-                'total_bayar' => $totalBayar,
-                'status_reservasi' => 'Pending',
+                'nominal_diskon_snapshot'  => $nominalDiskon,
+                'total_bayar'              => $totalBayar,
+                'status_reservasi'         => 'Pending',
             ]);
         });
 
-        if (\Illuminate\Support\Facades\Route::has('pembayaran.show')) {
-            return redirect()->route('pembayaran.show', $reservasi->kode_booking);
-        }
-
-        return redirect()
-            ->route('reservasi.index')
-            ->with('success', 'Reservasi berhasil dibuat: ' . $reservasi->kode_booking);
+        return redirect()->route('pembayaran.show', $reservasi->kode_booking);
     }
 
     private function buildKalenderBulanan(int $idRumah, int $tahun, int $bulan): array
     {
         $awalBulan = Carbon::createFromDate($tahun, $bulan, 1)->startOfDay();
         $akhirBulan = $awalBulan->copy()->endOfMonth()->startOfDay();
+        $hariIni = now()->startOfDay();
 
         $map = [];
         foreach (CarbonPeriod::create($awalBulan, $akhirBulan) as $tgl) {
+            $sudahLewat = $tgl->lt($hariIni);
             $map[$tgl->toDateString()] = [
-                'tanggal' => $tgl->toDateString(),
-                'hari' => $tgl->day,
-                'tersedia' => true,
-                'status' => 'tersedia',
+                'tanggal'  => $tgl->toDateString(),
+                'hari'     => $tgl->day,
+                'tersedia' => !$sudahLewat,
+                'status'   => $sudahLewat ? 'lewat' : 'tersedia',
             ];
         }
 
@@ -270,7 +246,9 @@ class ReservasiController extends Controller
                 $key = $tgl->toDateString();
                 if (isset($map[$key])) {
                     $map[$key]['tersedia'] = false;
-                    $map[$key]['status'] = 'terisi';
+                    if ($map[$key]['status'] !== 'lewat') {
+                        $map[$key]['status'] = 'diblokir';
+                    }
                 }
             }
         }
@@ -291,7 +269,9 @@ class ReservasiController extends Controller
                     $key = $tgl->toDateString();
                     if (isset($map[$key])) {
                         $map[$key]['tersedia'] = false;
-                        $map[$key]['status'] = 'terisi';
+                        if ($map[$key]['status'] !== 'lewat') {
+                            $map[$key]['status'] = 'terisi';
+                        }
                     }
                 }
             }

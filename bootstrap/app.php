@@ -16,10 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'midtrans/webhook',
         ]);
 
-        $middleware->redirectGuestsTo(fn () => \Illuminate\Support\Facades\Route::has('admin.login')
-            ? route('admin.login')
-            : url('/')
-        );
+        $middleware->redirectGuestsTo(function (Request $request) {
+            if ($request->is('admin') || $request->is('admin/*')) {
+                return route('admin.login');
+            }
+
+            return route('penyewa.login');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

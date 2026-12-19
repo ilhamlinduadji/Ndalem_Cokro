@@ -10,17 +10,52 @@
 @endsection
 
 @section('content')
-<div class="max-w-6xl w-full mx-auto px-6 py-8">
-    <h1 class="text-2xl font-bold text-[#24342B]">Pilih Tanggal & Isi Form Reservasi Tamu</h1>
+{{-- Banner Header Hijau Gelap (Seragam dengan Halaman Publik Baru) --}}
+<section class="bg-[#153126] text-white py-10 sm:py-12">
+    <div class="max-w-6xl mx-auto px-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+            <p class="text-xs font-semibold tracking-[0.22em] uppercase text-[#D6A844] mb-2">
+                RESERVASI ONLINE
+            </p>
+            <h1 class="font-serif-display text-3xl sm:text-4xl font-bold leading-tight">
+                Pilih Tanggal &amp; Isi Form Reservasi Tamu
+            </h1>
+            <p class="mt-2 text-xs sm:text-sm text-white/80">
+                Pantau ketersediaan unit secara real-time, pilih jadwal menginap, lalu lanjutkan ke pembayaran Midtrans.
+            </p>
+        </div>
 
+        <div class="shrink-0">
+            @if(auth('penyewa')->check())
+                <div class="inline-flex items-center gap-2 rounded-lg bg-white/10 border border-white/15 px-3.5 py-2 text-xs text-white">
+                    <span class="h-2 w-2 rounded-full bg-[#4ADE80]"></span>
+                    <span>Login sebagai <strong>{{ auth('penyewa')->user()->nama }}</strong></span>
+                </div>
+            @else
+                <a href="{{ \Illuminate\Support\Facades\Route::has('penyewa.login') ? route('penyewa.login') : '#' }}"
+                   class="inline-flex items-center gap-2 rounded-lg bg-[#D6A844] hover:bg-[#C29534] px-4 py-2.5 text-xs font-semibold text-white transition">
+                    Login Google untuk Promo →
+                </a>
+            @endif
+        </div>
+    </div>
+</section>
+
+<div class="max-w-6xl w-full mx-auto px-6 py-8 sm:py-10">
     @if(session('success'))
-        <div class="mt-4 rounded-lg bg-[#E8F5EC] border border-[#86C59A] px-4 py-3 text-sm text-[#1E6F43]">
+        <div class="mb-5 rounded-xl bg-[#E8F5EC] border border-[#86C59A] px-4 py-3 text-sm text-[#1E6F43]">
             {{ session('success') }}
         </div>
     @endif
 
+    @if(session('error'))
+        <div class="mb-5 rounded-xl bg-[#FDECEC] border border-[#E58D8D] px-4 py-3 text-sm text-[#C53030]">
+            {{ session('error') }}
+        </div>
+    @endif
+
     @if($errors->any())
-        <div class="mt-4 rounded-lg bg-[#FDECEC] border border-[#E58D8D] px-4 py-3 text-sm text-[#C53030]">
+        <div class="mb-5 rounded-xl bg-[#FDECEC] border border-[#E58D8D] px-4 py-3 text-sm text-[#C53030]">
             <ul class="list-disc pl-5 space-y-1">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -37,27 +72,30 @@
         $leadingEmpty = ($firstCarbon->dayOfWeek + 6) % 7; // Senin = 0
     @endphp
 
-    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
         {{-- Kolom Kiri: Kalender --}}
-        <section class="lg:col-span-7 bg-white rounded-2xl border border-[#ECE7DA] p-7">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-                <h2 id="judulKalender" class="text-lg font-bold text-[#24342B]">
-                    Kalender Ketersediaan Kamar ({{ $labelBulan }})
-                </h2>
+        <section class="lg:col-span-7 bg-white rounded-2xl border border-[#ECE7DA] shadow-sm p-6 sm:p-7">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-[#F0EDE4]">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#B59A5B]">KALENDER REAL-TIME</p>
+                    <h2 id="judulKalender" class="font-serif-display text-xl font-bold text-[#24342B] mt-0.5">
+                        Kalender Ketersediaan Kamar ({{ $labelBulan }})
+                    </h2>
+                </div>
                 <div class="flex items-center gap-2">
                     <button type="button" id="btnPrevBulan"
-                            class="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#DDD7C8] bg-[#F2EFE6] hover:bg-[#E7E2D5] text-sm font-bold text-[#24342B] transition"
-                            aria-label="Bulan sebelumnya"><</button>
+                            class="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#DDD7C8] bg-[#FAF8F2] hover:bg-[#ECE7DA] text-sm font-bold text-[#24342B] transition"
+                            aria-label="Bulan sebelumnya">&lt;</button>
                     <button type="button" id="btnNextBulan"
-                            class="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#DDD7C8] bg-[#F2EFE6] hover:bg-[#E7E2D5] text-sm font-bold text-[#24342B] transition"
-                            aria-label="Bulan berikutnya">></button>
+                            class="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-[#DDD7C8] bg-[#FAF8F2] hover:bg-[#ECE7DA] text-sm font-bold text-[#24342B] transition"
+                            aria-label="Bulan berikutnya">&gt;</button>
                 </div>
             </div>
 
             <div class="mb-5">
-                <label for="selectUnitKalender" class="block text-xs font-semibold text-[#24342B] mb-1.5">Pilih Unit Rumah</label>
+                <label for="selectUnitKalender" class="block text-xs font-bold text-[#24342B] mb-1.5">Pilih Unit Rumah</label>
                 <select id="selectUnitKalender"
-                        class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                        class="w-full bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                     @foreach($rumahList as $rumah)
                         <option value="{{ $rumah->id_rumah }}"
                                 data-harga="{{ (float) $rumah->harga_per_malam }}"
@@ -67,6 +105,19 @@
                         </option>
                     @endforeach
                 </select>
+            </div>
+
+            {{-- Legenda Status --}}
+            <div class="flex flex-wrap items-center gap-4 text-xs text-[#6B7268] mb-4">
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="h-3 w-3 rounded bg-[#E8F5EC] border border-[#86C59A]"></span> Tersedia
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="h-3 w-3 rounded bg-[#26382E]"></span> Tanggal Dipilih
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="h-3 w-3 rounded bg-[#FDECEC] border border-[#E58D8D]"></span> Terisi / Diblokir
+                </span>
             </div>
 
             <div class="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-[#6B7268] mb-2">
@@ -79,14 +130,28 @@
                 @endfor
 
                 @foreach($kalender as $hari)
-                    @php $isAvail = (bool) $hari['tersedia']; @endphp
+                    @php
+                        $status = $hari['status'] ?? ($hari['tersedia'] ? 'tersedia' : 'terisi');
+                        $isAvail = $status === 'tersedia';
+                        $cellClass = match ($status) {
+                            'tersedia' => 'bg-[#E8F5EC] border border-[#86C59A] text-[#1E6F43] hover:brightness-95 cursor-pointer',
+                            'lewat'    => 'bg-[#F3F2EE] border border-[#E2DFD7] text-[#9A9E96] cursor-not-allowed',
+                            default    => 'bg-[#FDECEC] border border-[#E58D8D] text-[#C53030] cursor-not-allowed opacity-90',
+                        };
+                        $cellLabel = match ($status) {
+                            'tersedia' => 'Tersedia',
+                            'lewat'    => 'Lewat',
+                            'diblokir' => 'Ditutup',
+                            default    => 'Terisi',
+                        };
+                    @endphp
                     <button type="button"
                             data-tanggal="{{ $hari['tanggal'] }}"
                             data-tersedia="{{ $isAvail ? '1' : '0' }}"
                             @if(!$isAvail) disabled @endif
-                            class="cal-day rounded-lg p-2.5 min-h-[68px] flex flex-col justify-between text-left transition {{ $isAvail ? 'bg-[#E8F5EC] border border-[#86C59A] text-[#1E6F43] hover:brightness-95 cursor-pointer' : 'bg-[#FDECEC] border border-[#E58D8D] text-[#C53030] cursor-not-allowed opacity-90' }}">
+                            class="cal-day rounded-lg p-2.5 min-h-[68px] flex flex-col justify-between text-left transition {{ $cellClass }}">
                         <span class="text-sm font-bold leading-none">{{ $hari['hari'] }}</span>
-                        <span class="text-[11px] font-medium leading-tight">{{ $isAvail ? 'Tersedia' : 'Terisi' }}</span>
+                        <span class="text-[11px] font-medium leading-tight">{{ $cellLabel }}</span>
                     </button>
                 @endforeach
             </div>
@@ -97,16 +162,19 @@
         </section>
 
         {{-- Kolom Kanan: Form Reservasi --}}
-        <section class="lg:col-span-5 bg-white rounded-2xl border border-[#ECE7DA] p-7">
-            <h2 class="text-lg font-bold text-[#24342B] mb-5">Data Reservasi Tamu</h2>
+        <section class="lg:col-span-5 bg-white rounded-2xl border border-[#ECE7DA] shadow-sm p-6 sm:p-7">
+            <div class="mb-5 pb-4 border-b border-[#F0EDE4]">
+                <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#B59A5B]">FORMULIR BOOKING</p>
+                <h2 class="font-serif-display text-xl font-bold text-[#24342B] mt-0.5">Data Reservasi Tamu</h2>
+            </div>
 
             <form method="POST" action="{{ route('reservasi.store') }}" id="formReservasiTamu" class="space-y-4">
                 @csrf
 
                 <div>
-                    <label for="id_rumah" class="block text-xs font-semibold text-[#24342B] mb-1.5">Unit Rumah</label>
+                    <label for="id_rumah" class="block text-xs font-bold text-[#24342B] mb-1.5">Unit Rumah</label>
                     <select name="id_rumah" id="id_rumah" required
-                            class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                            class="w-full bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                         @foreach($rumahList as $rumah)
                             <option value="{{ $rumah->id_rumah }}"
                                     data-harga="{{ (float) $rumah->harga_per_malam }}"
@@ -119,63 +187,63 @@
                 </div>
 
                 <div>
-                    <label for="nama" class="block text-xs font-semibold text-[#24342B] mb-1.5">Nama Lengkap</label>
+                    <label for="nama" class="block text-xs font-bold text-[#24342B] mb-1.5">Nama Lengkap</label>
                     <input type="text" name="nama" id="nama" maxlength="50" required
                            value="{{ old('nama', optional($penyewa)->nama) }}"
                            placeholder="Masukkan nama lengkap tamu"
-                           class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                           class="w-full bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                 </div>
 
                 <div>
-                    <label for="no_hp" class="block text-xs font-semibold text-[#24342B] mb-1.5">Nomor WhatsApp</label>
+                    <label for="no_hp" class="block text-xs font-bold text-[#24342B] mb-1.5">Nomor WhatsApp</label>
                     <input type="text" name="no_hp" id="no_hp" required
                            value="{{ old('no_hp', optional($penyewa)->no_hp) }}"
                            placeholder="08xxxxxxxxxx atau 62xxxxxxxxxx"
-                           class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                           class="w-full bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                 </div>
 
                 <div>
-                    <label for="email" class="block text-xs font-semibold text-[#24342B] mb-1.5">Email Kontak</label>
-                    <input type="email" name="email" id="email" maxlength="100" required
-                           value="{{ old('email', optional($penyewa)->email) }}"
-                           placeholder="nama@email.com"
-                           class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                    <label for="email" class="block text-xs font-bold text-[#24342B] mb-1.5">Email Kontak</label>
+                    <input type="email" name="email" id="email" maxlength="100" required readonly
+                        value="{{ old('email', optional($penyewa)->email) }}"
+                        placeholder="nama@email.com"
+                        class="w-full bg-[#EFECE2] cursor-not-allowed border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#6B7268] focus:outline-none">
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                        <label for="tanggal_ci" class="block text-xs font-semibold text-[#24342B] mb-1.5">Tanggal Check-In</label>
+                        <label for="tanggal_ci" class="block text-xs font-bold text-[#24342B] mb-1.5">Tanggal Check-In</label>
                         <input type="date" name="tanggal_ci" id="tanggal_ci" required
                                min="{{ now()->toDateString() }}"
                                value="{{ old('tanggal_ci') }}"
-                               class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                               class="w-full bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                     </div>
                     <div>
-                        <label for="tanggal_co" class="block text-xs font-semibold text-[#24342B] mb-1.5">Tanggal Check-Out</label>
+                        <label for="tanggal_co" class="block text-xs font-bold text-[#24342B] mb-1.5">Tanggal Check-Out</label>
                         <input type="date" name="tanggal_co" id="tanggal_co" required
                                value="{{ old('tanggal_co') }}"
-                               class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                               class="w-full bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                     </div>
                 </div>
 
                 <div>
-                    <label for="jumlah_tamu" class="block text-xs font-semibold text-[#24342B] mb-1.5">
+                    <label for="jumlah_tamu" class="block text-xs font-bold text-[#24342B] mb-1.5">
                         Jumlah Tamu (<span id="labelKapasitasMax">Maks. {{ $kapasitasAktif }} tamu</span>)
                     </label>
                     <input type="number" name="jumlah_tamu" id="jumlah_tamu" min="1" max="{{ $kapasitasAktif }}" required
                            value="{{ old('jumlah_tamu', 1) }}"
-                           class="w-full bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                           class="w-full bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                 </div>
 
                 <div>
-                    <label for="kode_diskon" class="block text-xs font-semibold text-[#24342B] mb-1.5">Kode Promo</label>
+                    <label for="kode_diskon" class="block text-xs font-bold text-[#24342B] mb-1.5">Kode Promo</label>
                     <div class="flex gap-2">
                         <input type="text" name="kode_diskon" id="kode_diskon" maxlength="50"
                                value="{{ old('kode_diskon') }}"
                                placeholder="Masukkan kode promo (opsional)"
-                               class="flex-1 min-w-0 bg-[#F2EFE6] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B]">
+                               class="flex-1 min-w-0 bg-[#FAF8F2] border border-[#DDD7C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24342B] focus:bg-white focus:border-[#B59A5B] focus:outline-none">
                         <button type="button" id="btnCekDiskon"
-                                class="shrink-0 rounded-lg border border-[#24342B] bg-white hover:bg-[#F2EFE6] px-4 py-2.5 text-xs font-semibold text-[#24342B] transition">
+                                class="shrink-0 rounded-lg border border-[#26382E] bg-white hover:bg-[#F5F1E6] px-4 py-2.5 text-xs font-semibold text-[#24342B] transition">
                             Cek
                         </button>
                     </div>
@@ -195,14 +263,14 @@
                         <span>Potongan promo</span>
                         <span id="ringkasanDiskon" class="font-semibold text-[#1E6F43]">Rp 0</span>
                     </div>
-                    <div class="pt-2 border-t border-[#E2DDD0] flex justify-between text-sm font-bold text-[#24342B]">
+                    <div class="pt-2.5 border-t border-[#E2DDD0] flex justify-between text-sm font-bold text-[#24342B]">
                         <span>Estimasi Total Bayar</span>
-                        <span id="ringkasanTotal">Rp 0</span>
+                        <span id="ringkasanTotal" class="text-[#1E6F43]">Rp 0</span>
                     </div>
                 </div>
 
                 <button type="submit"
-                        class="w-full rounded-lg bg-[#26382E] hover:bg-[#1D2C24] text-white text-sm font-semibold py-3.5 px-5 transition">
+                        class="w-full rounded-lg bg-[#26382E] hover:bg-[#1D2C24] text-white text-sm font-semibold py-3.5 px-5 shadow-sm transition">
                     Pilih metode pembayaran →
                 </button>
             </form>
@@ -348,25 +416,49 @@
 
         const firstDay = new Date(tahunAktif, bulanAktif - 1, 1);
         const leadingEmpty = (firstDay.getDay() + 6) % 7;
-        let html = '';
 
+        gridTanggal.replaceChildren();
         for (let i = 0; i < leadingEmpty; i++) {
-            html += '<div class="rounded-lg p-2.5 min-h-[68px] bg-[#FAF8F3] border border-transparent"></div>';
+            const emptyCell = document.createElement('div');
+            emptyCell.className = 'rounded-lg p-2.5 min-h-[68px] bg-[#FAF8F3] border border-transparent';
+            gridTanggal.appendChild(emptyCell);
         }
 
         (data.tanggal || []).forEach(hari => {
-            const avail = Boolean(hari.tersedia);
-            const cls = avail
-                ? 'bg-[#E8F5EC] border border-[#86C59A] text-[#1E6F43] hover:brightness-95 cursor-pointer'
-                : 'bg-[#FDECEC] border border-[#E58D8D] text-[#C53030] cursor-not-allowed opacity-90';
-            const disAttr = avail ? '' : 'disabled';
-            html += `<button type="button" data-tanggal="${hari.tanggal}" data-tersedia="${avail ? '1' : '0'}" ${disAttr} class="cal-day rounded-lg p-2.5 min-h-[68px] flex flex-col justify-between text-left transition ${cls}">
-                <span class="text-sm font-bold leading-none">${hari.hari}</span>
-                <span class="text-[11px] font-medium leading-tight">${avail ? 'Tersedia' : 'Terisi'}</span>
-            </button>`;
+            const status = hari.status || (hari.tersedia ? 'tersedia' : 'terisi');
+            const avail = status === 'tersedia';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.tanggal = String(hari.tanggal || '').replace(/[^0-9-]/g, '');
+            btn.dataset.tersedia = avail ? '1' : '0';
+            btn.disabled = !avail;
+
+            let colorClass = 'bg-[#FDECEC] border border-[#E58D8D] text-[#C53030] cursor-not-allowed opacity-90';
+            let statusLabel = 'Terisi';
+            if (status === 'tersedia') {
+                colorClass = 'bg-[#E8F5EC] border border-[#86C59A] text-[#1E6F43] hover:brightness-95 cursor-pointer';
+                statusLabel = 'Tersedia';
+            } else if (status === 'lewat') {
+                colorClass = 'bg-[#F3F2EE] border border-[#E2DFD7] text-[#9A9E96] cursor-not-allowed';
+                statusLabel = 'Lewat';
+            } else if (status === 'diblokir') {
+                statusLabel = 'Ditutup';
+            }
+
+            btn.className = `cal-day rounded-lg p-2.5 min-h-[68px] flex flex-col justify-between text-left transition ${colorClass}`;
+
+            const dayNum = document.createElement('span');
+            dayNum.className = 'text-sm font-bold leading-none';
+            dayNum.textContent = String(parseInt(hari.hari, 10) || '');
+
+            const dayLabel = document.createElement('span');
+            dayLabel.className = 'text-[11px] font-medium leading-tight';
+            dayLabel.textContent = statusLabel;
+
+            btn.append(dayNum, dayLabel);
+            gridTanggal.appendChild(btn);
         });
 
-        gridTanggal.innerHTML = html;
         bindKlikTanggal();
         tandaiTanggalDipilih();
     }
