@@ -8,6 +8,10 @@ use App\Http\Controllers\PemesananController;
 
 // === ROUTE ILHAM ===
 Route::get('/', [HomepageController::class, 'index'])->name('home');
+Route::get('/tentang-kami', [HomepageController::class, 'tentang'])->name('public.tentang');
+Route::get('/rumah-fasilitas', [HomepageController::class, 'rumahFasilitas'])->name('public.rumah');
+Route::get('/faq', [HomepageController::class, 'faq'])->name('public.faq');
+Route::get('/kontak', [HomepageController::class, 'kontak'])->name('public.kontak');
 
 // === ROUTE ARIF ===
 use App\Http\Controllers\PenyewaAuthController;
