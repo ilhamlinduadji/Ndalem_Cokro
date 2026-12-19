@@ -3,7 +3,7 @@
 @section('title', 'Tentang Kami — Ndalem Cokro Guest House Banyuraden')
 
 @section('content')
-    {{-- Banner Aksen Hijau Gelap (Memberi Efek Overlap di Bawah Navbar Putih Solid) --}}
+    {{-- Banner Aksen Hijau Gelap (Efek Overlap di Bawah Navbar Putih Solid) --}}
     <div class="bg-[#153126] h-40 sm:h-52 w-full"></div>
 
     {{-- Konten Editorial Utama --}}
@@ -18,7 +18,7 @@
                 </div>
             </div>
 
-            {{-- Judul & Info Singkat --}}
+            {{-- Judul & Metadata Ringkas --}}
             <header class="border-b border-[#ECE7DA] pb-6 mb-8">
                 <p class="text-xs font-semibold tracking-[0.22em] uppercase text-[#B59A5B] mb-2">
                     TENTANG KAMI
@@ -26,8 +26,8 @@
                 <h1 class="font-serif-display text-3xl sm:text-4xl font-bold leading-snug text-[#24342B]">
                     {{ $title }}
                 </h1>
-                <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B7268]">
-                    <span>Guest House Ndalem Cokro — Banyuraden, Sleman</span>
+                <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B7268]">
+                    <span>{{ $locationText }}</span>
                     @if($updatedAt)
                         <span>•</span>
                         <span>Diperbarui {{ \Carbon\Carbon::parse($updatedAt)->translatedFormat('d F Y') }}</span>
@@ -68,7 +68,7 @@
             @endif
 
             {{-- 2 Foto Sejajar di Bagian Bawah --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-14">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-12">
                 @foreach($bottomPhotos as $photo)
                     <figure class="overflow-hidden rounded-xl border border-[#ECE7DA]">
                         <img src="{{ $photo['url'] }}"
@@ -81,27 +81,62 @@
                 @endforeach
             </div>
 
-            {{-- Kotak Ajakan CTA (Pengganti Form Komentar / Leave a Reply) --}}
-            <div class="rounded-2xl bg-[#F6F3EA] border border-[#ECE7DA] p-7 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+            {{-- Ringkasan Rute, Kuliner Sekitar & Peraturan Rumah --}}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-14">
+                <section class="rounded-2xl border border-[#ECE7DA] bg-[#FAF8F2] p-6 space-y-4">
+                    <h2 class="font-serif-display text-xl font-bold text-[#24342B]">Akses Rute &amp; Kuliner Sekitar</h2>
+                    <ol class="list-decimal list-inside space-y-2 text-xs sm:text-sm leading-6 text-[#4B5851]">
+                        @foreach($ruteLangkah as $step)
+                            <li>{{ $step }}</li>
+                        @endforeach
+                    </ol>
+                    <div class="pt-3 border-t border-[#ECE7DA]">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-[#B59A5B] mb-2">Dekat Penginapan</p>
+                        <ul class="space-y-1.5 text-xs leading-6 text-[#4B5851]">
+                            @foreach($kulinerSekitar as $kuliner)
+                                <li>• {{ $kuliner }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </section>
+
+                <section class="rounded-2xl border border-[#ECE7DA] bg-[#FAF8F2] p-6 space-y-4">
+                    <h2 class="font-serif-display text-xl font-bold text-[#24342B]">Ketentuan &amp; Peraturan Rumah</h2>
+                    <ul class="space-y-2.5 text-xs sm:text-sm leading-6 text-[#4B5851]">
+                        @foreach($peraturanRumah as $aturan)
+                            <li class="flex items-start gap-2.5">
+                                <span class="text-[#B59A5B] font-bold mt-0.5">✓</span>
+                                <span>{{ $aturan }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                    <p class="pt-3 border-t border-[#ECE7DA] text-xs text-[#6B7268] leading-relaxed">
+                        Catatan: Tarif dapat menyesuaikan saat akhir pekan, *long weekend*, atau musim libur hari raya.
+                    </p>
+                </section>
+            </div>
+
+            {{-- Kotak Ajakan CTA --}}
+            <div class="rounded-2xl bg-[#153126] text-white p-7 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
                 <div>
-                    <p class="text-xs font-semibold tracking-[0.18em] uppercase text-[#B59A5B] mb-1">
+                    <p class="text-xs font-semibold tracking-[0.18em] uppercase text-[#D6A844] mb-1">
                         SIAP BERKUNJUNG KE JOGJA?
                     </p>
-                    <h2 class="font-serif-display text-2xl font-bold text-[#24342B]">
+                    <h2 class="font-serif-display text-2xl font-bold">
                         Lihat Pilihan Unit &amp; Jadwal Kosong
                     </h2>
-                    <p class="mt-1.5 text-xs sm:text-sm text-[#6B7268]">
+                    <p class="mt-1.5 text-xs sm:text-sm text-white/75">
                         {{ $locationText }}
                     </p>
                 </div>
 
                 <div class="flex flex-wrap gap-3 shrink-0">
                     <a href="{{ \Illuminate\Support\Facades\Route::has('public.rumah') ? route('public.rumah') : url('/rumah-fasilitas') }}"
-                       class="px-5 py-2.5 rounded-md border border-[#26382E] bg-white hover:bg-[#FAF8F2] text-xs font-semibold text-[#24342B] transition">
+                       class="px-5 py-2.5 rounded-md border border-white/30 hover:bg-white/10 text-xs font-semibold text-white transition">
                         Rumah &amp; Fasilitas
                     </a>
                     <a href="{{ \Illuminate\Support\Facades\Route::has('reservasi.index') ? route('reservasi.index') : url('/reservasi') }}"
-                       class="px-5 py-2.5 rounded-md bg-[#26382E] hover:bg-[#1D2C24] text-xs font-semibold text-white transition">
+                       class="px-5 py-2.5 rounded-md bg-[#D6A844] hover:bg-[#C29534] text-xs font-semibold text-white transition">
                         Cek Ketersediaan
                     </a>
                 </div>

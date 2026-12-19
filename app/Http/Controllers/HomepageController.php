@@ -127,15 +127,15 @@ class HomepageController extends Controller
         $fallbackPhotos = [
             [
                 'url' => 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=80',
-                'keterangan' => 'Ruang keluarga luas untuk berkumpul bersama rombongan',
+                'keterangan' => 'Ruang keluarga luas dengan sirkulasi udara sejuk',
             ],
             [
                 'url' => 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=900&q=80',
-                'keterangan' => 'Kamar tidur bersih dan nyaman untuk istirahat',
+                'keterangan' => 'Kamar tidur ber-AC yang bersih dan nyaman untuk keluarga',
             ],
             [
                 'url' => 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=80',
-                'keterangan' => 'Suasana lingkungan tenang dan asri di Banyuraden',
+                'keterangan' => 'Suasana asri khas pedesaan dengan area rooftop & mushola',
             ],
         ];
 
@@ -148,12 +148,14 @@ class HomepageController extends Controller
             ];
         }
 
+        // Narasi ATM resmi Ndalem Cokro berdasarkan fakta lokasi & fasilitas aktual
         $defaultParagraphs = [
-            'Ndalem Cokro adalah guest house berkonsep sewa rumah utuh yang berlokasi di kawasan Cokrowijayan, Banyuraden, Gamping, Sleman, Yogyakarta. Mengusung perpaduan kehangatan nuansa Jawa dengan kenyamanan hunian modern, penginapan ini dirancang khusus bagi keluarga besar maupun rombongan wisata yang menginginkan privasi penuh serasa di rumah sendiri.',
-            'Berada di lingkungan yang tenang namun tetap dekat dengan akses pusat Kota Yogyakarta, kawasan Malioboro, serta jalur wisata menuju Sleman dan Bantul, Ndalem Cokro menawarkan ruang keluarga yang lega, kamar tidur yang bersih, dapur lengkap, serta area parkir yang memadai agar waktu berkumpul bersama keluarga terasa lebih hangat dan bebas repot.',
-            'Untuk memberikan pengalaman pemesanan yang transparan dan praktis, Ndalem Cokro dilengkapi sistem reservasi online dengan kalender ketersediaan real-time serta pembayaran otomatis melalui Midtrans. Calon tamu dapat langsung memeriksa tanggal kosong, menghitung estimasi biaya menginap, hingga menerima bukti pemesanan tanpa harus menunggu konfirmasi manual.',
+            'Berlokasi di kawasan Cokrowijayan, Banyuraden, Gamping, Sleman — sekitar 12 menit berkendara dari kawasan Malioboro — Ndalem Cokro menghadirkan pengalaman menginap yang tenang dengan nuansa alami pedesaan. Gemericik air dari saluran irigasi di sekitar penginapan berpadu dengan halaman depan yang luas dan asri (mampu menampung parkir hingga 4 mobil) serta deretan meja dan bangku kayu untuk berbincang santai begitu Anda tiba.',
+            'Masuk ke dalam rumah, tamu disambut ruang keluarga yang lapang dengan pintu kaca besar menghadap halaman belakang sehingga sirkulasi udaranya terasa sejuk sepanjang hari. Di balik ruang keluarga tersedia dapur lengkap beserta peralatan memasak dan makan, kamar tidur ber-AC yang tertata rapi, serta kamar mandi bersih dengan shower dan toilet duduk — ideal untuk menginap bersama keluarga besar maupun rombongan berkapasitas 10 hingga 15 orang.',
+            'Kenyamanan menginap makin lengkap dengan hadirnya mushola di halaman belakang yang dapat dipakai berjamaah, lengkap dengan tangga melingkar menuju area rooftop untuk menikmati udara pagi khas pedesaan Jogja. Meski suasananya tersembunyi dan damai, akses kuliner dan tempat bersantai sangat dekat: mulai dari Bento Kopi, Dakara Kopi, Omah Kopi Cokrowijayan, Waroeng Klangenan, hingga pusat oleh-oleh Bakpia Kurnia Sari serta aneka restoran cepat saji yang dapat dijangkau dalam 5 menit.',
         ];
 
+        // Jika admin sudah mengisi minimal 3 paragraf di tabel informasi_web (about-us), gunakan teks dari DB
         $rawContent = trim((string) ($aboutInformation?->konten_halaman ?? ''));
         $dbParagraphs = $rawContent !== ''
             ? array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $rawContent) ?: [])))
@@ -167,26 +169,45 @@ class HomepageController extends Controller
             $topParagraphs = [$dbParagraphs[0]];
             $middleParagraph = $dbParagraphs[1];
             $bottomParagraphs = [$defaultParagraphs[2]];
-        } elseif (count($dbParagraphs) === 1) {
-            $topParagraphs = [$dbParagraphs[0]];
-            $middleParagraph = $defaultParagraphs[1];
-            $bottomParagraphs = [$defaultParagraphs[2]];
         } else {
             $topParagraphs = [$defaultParagraphs[0]];
             $middleParagraph = $defaultParagraphs[1];
             $bottomParagraphs = [$defaultParagraphs[2]];
         }
 
+        $ruteLangkah = [
+            'Dari Tugu Jogja, arahkan kendaraan ke barat menyusuri Jl. Godean sejauh ± 3 km.',
+            'Belok kiri menuju Jl. Titi Bumi, lalu belok kanan di pertigaan ke Jl. Titi Bumi Barat (melewati Waroeng Klangenan & Omah Kopi Cokrowijayan).',
+            'Belok kanan di Gapura Jl. Cakra 1, lalu tepat sebelum Pos Ronda RT 01 belok kiri — Ndalem Cokro berada di sisi kanan jalan.',
+        ];
+
+        $kulinerSekitar = [
+            'Kopi & Nongkrong: Bento Kopi, Dakara Kopi (view sawah), Omah Kopi Cokrowijayan, Waroeng Klangenan',
+            'Kuliner & Restoran (± 5 menit): McDonald\'s, HokBen, Mie Gacoan, Pizza Hut, Domino\'s Pizza',
+            'Oleh-Oleh Khas Jogja: Toko Bakpia Kurnia Sari',
+        ];
+
+        $peraturanRumah = [
+            'Check-in mulai pukul 14:00 WIB dan check-out maksimal pukul 11:00 WIB.',
+            'Wajib menyampaikan identitas tamu yang menginap saat melakukan reservasi.',
+            'Menjaga ketenangan serta kenyamanan lingkungan warga sekitar.',
+            'Dilarang merokok di dalam ruangan rumah dan tidak diperkenankan membawa hewan peliharaan.',
+            'Dilarang membawa minuman keras, narkoba, senjata tajam/api, maupun melakukan tindakan melanggar hukum.',
+        ];
+
         return view('public.tentang', [
-            'title' => $aboutInformation?->judul_halaman ?: 'Tentang Guest House Ndalem Cokro',
+            'title' => 'Ndalem Cokro — Penginapan Tenang 12 Menit dari Malioboro',
             'heroImage' => $heroImage,
             'topParagraphs' => $topParagraphs,
             'middleParagraph' => $middleParagraph,
             'bottomParagraphs' => $bottomParagraphs,
             'middlePhoto' => $supportingPhotos[0],
             'bottomPhotos' => [$supportingPhotos[1], $supportingPhotos[2]],
+            'ruteLangkah' => $ruteLangkah,
+            'kulinerSekitar' => $kulinerSekitar,
+            'peraturanRumah' => $peraturanRumah,
             'locationText' => $locationInformation?->konten_halaman
-                ?: 'Cokrowijayan, Banyuraden, Gamping, Sleman, Daerah Istimewa Yogyakarta',
+                ?: 'Jl. Cokrowijayan, Banyuraden, Gamping, Sleman, DI Yogyakarta',
             'updatedAt' => $aboutInformation?->waktu_perubahan,
         ]);
     }
