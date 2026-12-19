@@ -13,17 +13,25 @@ use App\Http\Controllers\ReservasiController;
 use Illuminate\Support\Facades\Route;
 
 // ============================================================
-// === ROUTE ILHAM ===
+// === ROUTE PUBLIK — BERANDA & INFORMASI ===
 // ============================================================
 
 Route::get('/', [HomepageController::class, 'index'])->name('home');
+Route::get('/tentang-kami', [HomepageController::class, 'tentang'])->name('public.tentang');
+Route::get('/rumah-fasilitas', [HomepageController::class, 'rumahFasilitas'])->name('public.rumah');
+Route::get('/faq', [HomepageController::class, 'faq'])->name('public.faq');
+Route::get('/kontak', [HomepageController::class, 'kontak'])->name('public.kontak');
+
+// ============================================================
+// === ROUTE ADMIN — AUTH, DASHBOARD & INFORMASI WEBSITE ===
+// ============================================================
 
 // Admin Auth — public (tidak butuh login)
 Route::get('/admin/login', [AdminAuthController::class, 'showLogin'])->name('admin.login');
 Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:5,1')->name('admin.login.submit');
 Route::get('/admin/lupa-password', [AdminAuthController::class, 'showForgotPassword'])->name('admin.password.request');
-Route::post('/admin/lupa-password', [AdminAuthController::class, 'verifyAccount'])->name('admin.password.verify');
-Route::post('/admin/reset-password', [AdminAuthController::class, 'resetPassword'])->name('admin.password.update');
+Route::post('/admin/lupa-password', [AdminAuthController::class, 'verifyAccount'])->middleware('throttle:5,1')->name('admin.password.verify');
+Route::post('/admin/reset-password', [AdminAuthController::class, 'resetPassword'])->middleware('throttle:5,1')->name('admin.password.update');
 
 // Admin Protected — butuh login admin
 Route::middleware(['auth:admin', 'throttle:60,1'])->group(function (): void {
@@ -52,7 +60,7 @@ Route::middleware(['auth:admin', 'throttle:60,1'])->group(function (): void {
 });
 
 // ============================================================
-// === ROUTE ARIF ===
+// === ROUTE ARIF — KELOLA KALENDER ADMIN ===
 // ============================================================
 
 Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'throttle:60,1'])->group(function () {
@@ -72,11 +80,11 @@ Route::get('/auth/google/callback', [PenyewaAuthController::class, 'handleGoogle
 Route::get('/login/berhasil', [PenyewaAuthController::class, 'loginSuccess'])->name('penyewa.login.success');
 Route::post('/logout-penyewa', [PenyewaAuthController::class, 'logout'])->name('penyewa.logout');
 
-// Reservasi publik — nama sengaja tanpa prefix 'admin.' agar tidak bentrok dengan admin.reservasi.*
+// Reservasi publik — tanpa prefix 'admin.' agar tidak bentrok dengan admin.reservasi.*
 Route::get('/reservasi', [ReservasiController::class, 'index'])->name('reservasi.index');
 Route::get('/reservasi/kalender-data', [ReservasiController::class, 'kalenderData'])->name('reservasi.kalender-data');
-Route::post('/reservasi/cek-diskon', [ReservasiController::class, 'cekDiskon'])->name('reservasi.cek-diskon');
-Route::post('/reservasi', [ReservasiController::class, 'store'])->name('reservasi.store');
+Route::post('/reservasi/cek-diskon', [ReservasiController::class, 'cekDiskon'])->middleware('throttle:20,1')->name('reservasi.cek-diskon');
+Route::post('/reservasi', [ReservasiController::class, 'store'])->middleware('throttle:15,1')->name('reservasi.store');
 
 // Pembayaran publik
 Route::middleware('throttle:30,1')->group(function () {
@@ -90,17 +98,15 @@ Route::middleware('throttle:10,1')->group(function () {
 });
 
 // ============================================================
-// === ROUTE FARUQ ===
+// === ROUTE FARUQ — RESERVASI ADMIN & LOG MIDTRANS ===
 // ============================================================
 
 Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'throttle:60,1'])->group(function () {
-    // Reservasi admin — 'export' & 'show' didaftarkan sebelum wildcard {id_reservasi}
     Route::get('/reservasi', [PemesananController::class, 'index'])->name('reservasi.index');
     Route::get('/reservasi/export', [PemesananController::class, 'export'])->name('reservasi.export');
     Route::get('/reservasi/{id_reservasi}', [PemesananController::class, 'show'])->name('reservasi.show');
     Route::patch('/reservasi/{id_reservasi}/status', [PemesananController::class, 'updateStatus'])->name('reservasi.update-status');
 
-    // Log Midtrans
     Route::get('/log-midtrans', [PemesananController::class, 'logMidtrans'])->name('log-midtrans.index');
     Route::post('/log-midtrans/sinkron', [PemesananController::class, 'sinkronMidtrans'])->name('log-midtrans.sinkron');
     Route::get('/log-midtrans/{id_log}', [PemesananController::class, 'showLogMidtrans'])->name('log-midtrans.show');
@@ -110,22 +116,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:admin', 'throttle:60,1
 // === MIDTRANS WEBHOOK ===
 // ============================================================
 
-// Webhook Midtrans — dikecualikan dari CSRF via bootstrap/app.php
 Route::post('/midtrans/webhook', [MidtransWebhookController::class, 'handle'])
     ->middleware('throttle:60,1')
     ->name('midtrans.webhook');
-
-// ============================================================
-// === DEV HELPER (local only — hapus setelah merge) ===
-// ============================================================
-
-if (app()->environment('local')) {
-    Route::get('/dev/login-admin', function () {
-        /** @var \Illuminate\Contracts\Auth\StatefulGuard $guard */
-        $guard = auth('admin');
-        $admin = \App\Models\Admin::firstOrFail();
-        $guard->login($admin);
-        request()->session()->regenerate();
-        return redirect()->route('admin.reservasi.index');
-    });
-}
