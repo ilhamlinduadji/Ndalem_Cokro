@@ -84,7 +84,7 @@
 
     <article class="rounded-2xl border border-[#ECE7DA] bg-white p-5 space-y-2">
         <div class="flex items-start justify-between gap-2">
-            <p class="text-xs font-semibold uppercase tracking-wider text-[#6B7268]">Unit Aktif</p>
+            <p class="text-xs font-semibold uppercase tracking-wider text-[#6B7268]"> Total Unit</p>
             <span class="rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Hari ini</span>
         </div>
         <p class="text-2xl font-extrabold tracking-tight text-[#24342B]">{{ $activeHouseCount }} unit</p>

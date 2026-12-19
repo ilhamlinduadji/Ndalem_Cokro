@@ -31,9 +31,23 @@ Route::middleware(['auth:admin', 'throttle:60,1'])->group(function (): void {
 
     Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
+        // Sub-halaman 1: Beranda & Lokasi
         Route::get('/informasi-website', [InformasiWebController::class, 'index'])->name('informasi.index');
         Route::put('/informasi-website', [InformasiWebController::class, 'update'])->name('informasi.update');
-        Route::put('/informasi-website/rumah/{id_rumah}', [InformasiWebController::class, 'updateRumah'])->name('informasi.update-rumah');
+
+        // Sub-halaman 2: Tentang Kami
+        Route::get('/informasi-website/tentang-kami', [InformasiWebController::class, 'tentang'])->name('informasi.tentang');
+        Route::put('/informasi-website/tentang-kami', [InformasiWebController::class, 'updateTentang'])->name('informasi.tentang.update');
+
+        // Sub-halaman 3: Rumah, Fasilitas & Galeri Foto
+        Route::get('/informasi-website/rumah', [InformasiWebController::class, 'rumahIndex'])->name('informasi.rumah.index');
+        Route::get('/informasi-website/rumah/create', [InformasiWebController::class, 'createRumah'])->name('informasi.rumah.create');
+        Route::post('/informasi-website/rumah', [InformasiWebController::class, 'storeRumah'])->name('informasi.rumah.store');
+        Route::get('/informasi-website/rumah/{id_rumah}/edit', [InformasiWebController::class, 'editRumah'])->name('informasi.rumah.edit');
+        Route::put('/informasi-website/rumah/{id_rumah}', [InformasiWebController::class, 'updateRumah'])->name('informasi.rumah.update');
+        Route::post('/informasi-website/rumah/{id_rumah}/foto', [InformasiWebController::class, 'storeFotoRumah'])->name('informasi.rumah.foto.store');
+        Route::delete('/informasi-website/rumah/{id_rumah}/foto/{id_foto}', [InformasiWebController::class, 'destroyFotoRumah'])->name('informasi.rumah.foto.destroy');
     });
 });
 
