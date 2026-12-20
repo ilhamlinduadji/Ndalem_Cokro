@@ -4,11 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\InformasiWeb;
 use App\Models\Rumah;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
-use Illuminate\Http\Request;
 
 class HomepageController extends Controller
 {
@@ -35,7 +35,6 @@ class HomepageController extends Controller
             ->limit(3)
             ->get();
 
-        // Ambil galeri foto dari tabel foto_rumah (aman meski tabel/data masih kosong)
         $fotoRumahRows = Schema::hasTable('foto_rumah')
             ? DB::table('foto_rumah')->orderBy('id_foto')->get()
             : collect();
@@ -48,14 +47,12 @@ class HomepageController extends Controller
             'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80',
         ];
 
-        // Pasang URL foto utama yang siap tampil pada tiap unit rumah
         foreach ($houses as $index => $rumah) {
             $firstGalleryUrl = $fotoByRumah->get($rumah->id_rumah)?->first()?->url_foto;
             $fallback = $defaultHouseImages[$index % count($defaultHouseImages)];
             $rumah->resolved_foto = $this->resolveImage($rumah->foto_utama ?: $firstGalleryUrl, $fallback);
         }
 
-        // Susun 6 foto galeri suasana (prioritas dari foto_rumah, dilengkapi fallback jika < 6)
         $galleryFallbacks = [
             ['url' => 'https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=800&q=80', 'keterangan' => 'Fasad & Halaman Depan Ndalem Cokro'],
             ['url' => 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=800&q=80', 'keterangan' => 'Kamar Tidur Utama yang Nyaman'],
@@ -153,18 +150,26 @@ class HomepageController extends Controller
             ];
         }
 
-        // Narasi ATM resmi Ndalem Cokro berdasarkan fakta lokasi & fasilitas aktual
         $defaultParagraphs = [
             'Berlokasi di kawasan Cokrowijayan, Banyuraden, Gamping, Sleman — sekitar 12 menit berkendara dari kawasan Malioboro — Ndalem Cokro menghadirkan pengalaman menginap yang tenang dengan nuansa alami pedesaan. Gemericik air dari saluran irigasi di sekitar penginapan berpadu dengan halaman depan yang luas dan asri (mampu menampung parkir hingga 4 mobil) serta deretan meja dan bangku kayu untuk berbincang santai begitu Anda tiba.',
             'Masuk ke dalam rumah, tamu disambut ruang keluarga yang lapang dengan pintu kaca besar menghadap halaman belakang sehingga sirkulasi udaranya terasa sejuk sepanjang hari. Di balik ruang keluarga tersedia dapur lengkap beserta peralatan memasak dan makan, kamar tidur ber-AC yang tertata rapi, serta kamar mandi bersih dengan shower dan toilet duduk — ideal untuk menginap bersama keluarga besar maupun rombongan berkapasitas 10 hingga 15 orang.',
             'Kenyamanan menginap makin lengkap dengan hadirnya mushola di halaman belakang yang dapat dipakai berjamaah, lengkap dengan tangga melingkar menuju area rooftop untuk menikmati udara pagi khas pedesaan Jogja. Meski suasananya tersembunyi dan damai, akses kuliner dan tempat bersantai sangat dekat: mulai dari Bento Kopi, Dakara Kopi, Omah Kopi Cokrowijayan, Waroeng Klangenan, hingga pusat oleh-oleh Bakpia Kurnia Sari serta aneka restoran cepat saji yang dapat dijangkau dalam 5 menit.',
         ];
 
-        // Jika admin sudah mengisi minimal 3 paragraf di tabel informasi_web (about-us), gunakan teks dari DB
         $rawContent = trim((string) ($aboutInformation?->konten_halaman ?? ''));
-        $dbParagraphs = $rawContent !== ''
-            ? array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $rawContent) ?: [])))
-            : [];
+        $dbParagraphs = [];
+
+        if ($rawContent !== '') {
+            $dbParagraphs = array_values(array_filter(
+                array_map('trim', preg_split('/\R{2,}/', $rawContent) ?: [])
+            ));
+
+            if (count($dbParagraphs) === 1) {
+                $dbParagraphs = array_values(array_filter(
+                    array_map('trim', preg_split('/\R+/', $rawContent) ?: [])
+                ));
+            }
+        }
 
         if (count($dbParagraphs) >= 3) {
             $topParagraphs = [$dbParagraphs[0]];
@@ -173,7 +178,11 @@ class HomepageController extends Controller
         } elseif (count($dbParagraphs) === 2) {
             $topParagraphs = [$dbParagraphs[0]];
             $middleParagraph = $dbParagraphs[1];
-            $bottomParagraphs = [$defaultParagraphs[2]];
+            $bottomParagraphs = [];
+        } elseif (count($dbParagraphs) === 1) {
+            $topParagraphs = [$dbParagraphs[0]];
+            $middleParagraph = null;
+            $bottomParagraphs = [];
         } else {
             $topParagraphs = [$defaultParagraphs[0]];
             $middleParagraph = $defaultParagraphs[1];
@@ -201,19 +210,20 @@ class HomepageController extends Controller
         ];
 
         return view('public.tentang', [
-            'title' => 'Ndalem Cokro — Penginapan Tenang 12 Menit dari Malioboro',
-            'heroImage' => $heroImage,
-            'topParagraphs' => $topParagraphs,
-            'middleParagraph' => $middleParagraph,
+            'title'            => $aboutInformation?->judul_halaman
+                ?: 'Ndalem Cokro — Penginapan Tenang 12 Menit dari Malioboro',
+            'heroImage'        => $heroImage,
+            'topParagraphs'    => $topParagraphs,
+            'middleParagraph'  => $middleParagraph,
             'bottomParagraphs' => $bottomParagraphs,
-            'middlePhoto' => $supportingPhotos[0],
-            'bottomPhotos' => [$supportingPhotos[1], $supportingPhotos[2]],
-            'ruteLangkah' => $ruteLangkah,
-            'kulinerSekitar' => $kulinerSekitar,
-            'peraturanRumah' => $peraturanRumah,
-            'locationText' => $locationInformation?->konten_halaman
+            'middlePhoto'      => $supportingPhotos[0],
+            'bottomPhotos'     => [$supportingPhotos[1], $supportingPhotos[2]],
+            'ruteLangkah'      => $ruteLangkah,
+            'kulinerSekitar'   => $kulinerSekitar,
+            'peraturanRumah'   => $peraturanRumah,
+            'locationText'     => $locationInformation?->konten_halaman
                 ?: 'Jl. Cokrowijayan, Banyuraden, Gamping, Sleman, DI Yogyakarta',
-            'updatedAt' => $aboutInformation?->waktu_perubahan,
+            'updatedAt'        => $aboutInformation?->waktu_perubahan,
         ]);
     }
 

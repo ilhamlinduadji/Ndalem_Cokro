@@ -243,7 +243,7 @@
                     callbacks: {
                         label: (c) => c.datasetIndex === 1
                             ? ' Rp ' + c.parsed.y.toLocaleString('id-ID')
-                            : ' ' + c.parsed.y + ' transaksi',
+                            : ' ' + c.parsed.y + ' reservasi',
                     },
                 },
             },

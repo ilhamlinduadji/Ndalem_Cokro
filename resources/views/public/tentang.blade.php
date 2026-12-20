@@ -42,23 +42,25 @@
                 @endforeach
             </div>
 
-            {{-- Seksi Tengah: Foto Kiri + Paragraf Kanan (Ala Referensi Editorial) --}}
-            <div class="my-10 grid grid-cols-1 md:grid-cols-12 gap-7 items-center">
-                <figure class="md:col-span-6 overflow-hidden rounded-xl border border-[#ECE7DA]">
-                    <img src="{{ $middlePhoto['url'] }}"
-                         alt="{{ $middlePhoto['keterangan'] }}"
-                         class="w-full h-64 object-cover">
-                    <figcaption class="bg-[#FAF8F2] px-4 py-2.5 text-xs text-[#6B7268]">
-                        {{ $middlePhoto['keterangan'] }}
-                    </figcaption>
-                </figure>
+            {{-- Seksi Tengah: Foto Kiri + Paragraf Kanan (tampil jika Admin mengisi minimal 2 paragraf) --}}
+            @if($middleParagraph)
+                <div class="my-10 grid grid-cols-1 md:grid-cols-12 gap-7 items-center">
+                    <figure class="md:col-span-6 overflow-hidden rounded-xl border border-[#ECE7DA]">
+                        <img src="{{ $middlePhoto['url'] }}"
+                             alt="{{ $middlePhoto['keterangan'] }}"
+                             class="w-full h-64 object-cover">
+                        <figcaption class="bg-[#FAF8F2] px-4 py-2.5 text-xs text-[#6B7268]">
+                            {{ $middlePhoto['keterangan'] }}
+                        </figcaption>
+                    </figure>
 
-                <div class="md:col-span-6 text-sm sm:text-[15px] leading-8 text-[#4B5851] text-justify">
-                    <p>{{ $middleParagraph }}</p>
+                    <div class="md:col-span-6 text-sm sm:text-[15px] leading-8 text-[#4B5851] text-justify">
+                        <p>{{ $middleParagraph }}</p>
+                    </div>
                 </div>
-            </div>
+            @endif
 
-            {{-- Paragraf Penutup --}}
+            {{-- Paragraf Penutup (tampil jika Admin mengisi 3 paragraf atau lebih) --}}
             @if(!empty($bottomParagraphs))
                 <div class="space-y-5 text-sm sm:text-[15px] leading-8 text-[#4B5851] text-justify mb-10">
                     @foreach($bottomParagraphs as $paragraph)
@@ -67,9 +69,14 @@
                 </div>
             @endif
 
-            {{-- 2 Foto Sejajar di Bagian Bawah --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-12">
-                @foreach($bottomPhotos as $photo)
+            {{-- Foto Pendukung (otomatis 2 kolom jika ada paragraf tengah, atau 3 kolom jika cuma 1 paragraf) --}}
+            @php
+                $galleryGridPhotos = $middleParagraph
+                    ? $bottomPhotos
+                    : array_merge([$middlePhoto], $bottomPhotos);
+            @endphp
+            <div class="{{ $middleParagraph ? '' : 'mt-10' }} grid grid-cols-1 {{ $middleParagraph ? 'sm:grid-cols-2' : 'sm:grid-cols-3' }} gap-6 mb-12">
+                @foreach($galleryGridPhotos as $photo)
                     <figure class="overflow-hidden rounded-xl border border-[#ECE7DA]">
                         <img src="{{ $photo['url'] }}"
                              alt="{{ $photo['keterangan'] }}"
@@ -111,7 +118,7 @@
                         @endforeach
                     </ul>
                     <p class="pt-3 border-t border-[#ECE7DA] text-xs text-[#6B7268] leading-relaxed">
-                        Catatan: Tarif dapat menyesuaikan saat akhir pekan, *long weekend*, atau musim libur hari raya.
+                        Catatan: Tarif dapat menyesuaikan saat akhir pekan, <em>long weekend</em>, atau musim libur hari raya.
                     </p>
                 </section>
             </div>
